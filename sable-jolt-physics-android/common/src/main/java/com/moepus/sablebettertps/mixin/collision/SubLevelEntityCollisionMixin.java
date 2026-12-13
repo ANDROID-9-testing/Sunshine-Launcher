@@ -22,12 +22,12 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(value = SubLevelEntityCollision.class, priority = 900, remap = false)
 abstract class SubLevelEntityCollisionMixin {
     @WrapMethod(method = "collide", remap = false)
-    private static Vec3 sablebettertps$wrapCollide(
+    private static SubLevelEntityCollision.CollisionInfo sablebettertps$wrapCollide(
             Entity entity,
             Vec3 collisionMotionMoj,
             Vec3 velocityMotionMoj,
             LevelReusedVectors sink,
-            Operation<Vec3> original) {
+            Operation<SubLevelEntityCollision.CollisionInfo> original) {
         if (sink != null) {
             ((CollisionScratchAccess) sink).sablebettertps$enterScope();
         }
