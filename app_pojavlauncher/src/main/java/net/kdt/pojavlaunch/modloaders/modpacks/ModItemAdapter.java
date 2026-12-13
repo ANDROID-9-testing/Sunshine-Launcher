@@ -318,11 +318,19 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     if(dep.version_id.equals(depDetail.versionIds[i])) return i;
                 }
             }
-            int best = -1, bestScore = -1;
+            boolean hasMcMatch = false;
+            if(mcVersion != null && depDetail.mcVersionNames != null) {
+                for(int i = 0; i < depDetail.versionUrls.length && i < depDetail.mcVersionNames.length; i++) {
+                    if(mcVersion.equals(depDetail.mcVersionNames[i])) { hasMcMatch = true; break; }
+                }
+            }
+            int best = -1, bestScore = Integer.MIN_VALUE;
             for(int i = 0; i < depDetail.versionUrls.length; i++) {
+                boolean mcMatches = mcVersion != null && depDetail.mcVersionNames != null && i < depDetail.mcVersionNames.length
+                        && mcVersion.equals(depDetail.mcVersionNames[i]);
+                if(hasMcMatch && !mcMatches) continue;
                 int score = 0;
-                if(mcVersion != null && depDetail.mcVersionNames != null && i < depDetail.mcVersionNames.length
-                        && mcVersion.equals(depDetail.mcVersionNames[i])) score += 2;
+                if(mcMatches) score += 2;
                 if(modloader != null && depDetail.versionNames != null && i < depDetail.versionNames.length
                         && depDetail.versionNames[i] != null
                         && depDetail.versionNames[i].toLowerCase(java.util.Locale.ROOT).contains(modloader)) score += 1;
@@ -331,7 +339,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     best = i;
                 }
             }
-            return best;
+            return best != -1 ? best : 0;
         }
 
         /**
@@ -495,12 +503,30 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             if(modDetail.versionNames == null || modDetail.versionNames.length == 0) return -1;
             String wantedMc = mSearchFilters != null ? mSearchFilters.mcVersion : null;
             String wantedLoader = mSearchFilters != null ? mSearchFilters.modloader : null;
-            int best = 0, bestScore = -1;
+
+            // If any version explicitly matches the requested MC version, only pick among those.
+            boolean hasMcMatch = false;
+            if(wantedMc != null) {
+                for(int i = 0; i < modDetail.versionNames.length; i++) {
+                    String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
+                            ? modDetail.mcVersionNames[i] : null;
+                    String name = modDetail.versionNames[i];
+                    if(wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc))) {
+                        hasMcMatch = true;
+                        break;
+                    }
+                }
+            }
+
+            int best = 0, bestScore = Integer.MIN_VALUE;
             for(int i = 0; i < modDetail.versionNames.length; i++) {
                 int score = 0;
                 String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
                         ? modDetail.mcVersionNames[i] : null;
                 String name = modDetail.versionNames[i];
+                boolean mcMatches = wantedMc != null && (wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc)));
+                if(hasMcMatch && !mcMatches) continue; // never pick wrong MC version when a matching one exists
+
                 if(wantedMc != null) {
                     if(wantedMc.equals(mc)) score += 4;
                     if(name != null && containsVersionToken(name, wantedMc)) score += 2;
