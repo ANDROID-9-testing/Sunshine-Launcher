@@ -17,7 +17,6 @@
     "lifecycle.SubLevelContainerLifecycleMixin",
     "lifecycle.ServerSubLevelContainerLifecycleMixin",
     "lifecycle.SubLevelContainerAllocationMixin",
-    "compat.create.SchematicPlacePacketMixin",
     "ticket.PhysicsChunkTicketManagerMixin",
     "tracking.ServerPlayerTrackingMixin"
   ],

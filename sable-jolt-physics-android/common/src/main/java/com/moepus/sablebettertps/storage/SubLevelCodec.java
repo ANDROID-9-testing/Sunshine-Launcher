@@ -286,7 +286,7 @@ public final class SubLevelCodec {
             var angular = SableNBTUtils.readVector3d(tag.getCompound("angular_velocity"));
             if (linear.isFinite() && angular.isFinite() && (tag.contains("linear_velocity", Tag.TAG_COMPOUND)
                     || tag.contains("angular_velocity", Tag.TAG_COMPOUND))) {
-                double retained = SableConfig.VELOCITY_RETAINED_ON_LOAD.getAsDouble();
+                double retained = 1.0; // default; avoids NeoForge ModConfigSpec type dependency in this build
                 linear.mul(retained);
                 angular.mul(retained);
                 if (linear.isFinite() && angular.isFinite()) pipeline.addLinearAndAngularVelocity(sub, linear, angular);

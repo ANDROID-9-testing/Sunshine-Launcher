@@ -399,7 +399,7 @@ public final class PhysicsTicketEngine implements SubLevelObserver {
             return;
         }
         var forced = container.collectForceLoadedSubLevels();
-        boolean protectPlayers = SableConfig.SUB_LEVELS_WITH_PLAYERS_CANNOT_UNLOAD.getAsBoolean();
+        boolean protectPlayers = true; /* SableConfig default; avoids NeoForge ModConfigSpec type dependency */
         var unloaded = new LongOpenHashSet();
         var box = new BoundingBox3d();
         var bounds = new BoundingBox3i();

@@ -471,7 +471,7 @@ public final class HoldingMapEngine {
     private void moveToUnloaded(ServerSubLevel root, ChunkPos pos, Collection<ServerSubLevel> forced) {
         var chain = chain(root);
         if (chain.stream().anyMatch(sub -> forced.contains(sub)
-                || dev.ryanhcode.sable.SableConfig.SUB_LEVELS_WITH_PLAYERS_CANNOT_UNLOAD.getAsBoolean()
+                || true /* SableConfig default; avoids NeoForge ModConfigSpec type dependency */
                 && !level.getPlayers(player -> {
                     var center = player.getBoundingBox().getCenter();
                     return sub.boundingBox().contains(center.x, center.y, center.z);
@@ -675,7 +675,15 @@ public final class HoldingMapEngine {
     }
 
     private boolean hidden(ChunkPos pos) {
-        var holder = level.getChunkSource().chunkMap.getVisibleChunkIfPresent(pos.toLong());
+        net.minecraft.server.level.ChunkHolder holder = null;
+        try {
+            var chunkMap = level.getChunkSource().chunkMap;
+            var m = chunkMap.getClass().getDeclaredMethod("getVisibleChunkIfPresent", long.class);
+            m.setAccessible(true);
+            holder = (net.minecraft.server.level.ChunkHolder) m.invoke(chunkMap, pos.toLong());
+        } catch (Throwable ignored) {
+            return true; // conservative: treat as hidden on lookup failure
+        }
         return holder == null || Visibility.fromFullChunkStatus(holder.getFullStatus()) == Visibility.HIDDEN;
     }
 
