@@ -5,7 +5,6 @@ package com.moepus.sablebettertps.storage;
 
 import com.mojang.serialization.Codec;
 import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.SableConfig;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3d;
