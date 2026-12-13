@@ -190,6 +190,8 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
 
         /* Used to display available versions of the mod(pack) */
         private final SimpleArrayAdapter<String> mVersionAdapter = new SimpleArrayAdapter<>(null);
+        /* Spinner position -> original ModDetail version index (used when we filter/reorder by MC version). */
+        private int[] mDisplayedToOriginalIndex;
 
         public ViewHolder(View view) {
             super(view);
@@ -203,13 +205,16 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     mExtendedErrorTextView = mExtendedLayout.findViewById(R.id.mod_extended_error_textview);
 
                     mExtendedButton.setOnClickListener(v1 -> {
+                        int sel = mExtendedSpinner.getSelectedItemPosition();
+                        int original = (mDisplayedToOriginalIndex != null && sel >= 0 && sel < mDisplayedToOriginalIndex.length)
+                                ? mDisplayedToOriginalIndex[sel] : sel;
                         if(mModpackMode) {
                             mModpackApi.handleInstallation(
                                     mExtendedButton.getContext().getApplicationContext(),
                                     mModDetail,
-                                    mExtendedSpinner.getSelectedItemPosition());
+                                    original);
                         } else {
-                            installModToCurrentInstance(mExtendedButton.getContext(), mModDetail, mExtendedSpinner.getSelectedItemPosition());
+                            installModToCurrentInstance(mExtendedButton.getContext(), mModDetail, original);
                         }
                     });
                     mExtendedSpinner.setAdapter(mLoadingAdapter);
@@ -481,18 +486,59 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         }
 
         private void setState(ModDetail modDetail, boolean isReady) {
-            if(modDetail == null) {
+            mDisplayedToOriginalIndex = null;
+            if(modDetail == null || modDetail.versionNames == null) {
                 mVersionAdapter.setObjects(null);
             } else {
-                mVersionAdapter.setObjects(java.util.Arrays.asList(modDetail.versionNames));
+                String wantedMc = mSearchFilters != null ? mSearchFilters.mcVersion : null;
+                // If a MC version filter is active and at least one version matches it,
+                // show only matching versions (prevents wrong-MC picks like "26.4").
+                java.util.ArrayList<String> names = new java.util.ArrayList<>();
+                java.util.ArrayList<Integer> indices = new java.util.ArrayList<>();
+                boolean hasMcMatch = false;
+                if(wantedMc != null) {
+                    for(int i = 0; i < modDetail.versionNames.length; i++) {
+                        String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
+                                ? modDetail.mcVersionNames[i] : null;
+                        String name = modDetail.versionNames[i];
+                        if(wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc))) {
+                            hasMcMatch = true;
+                            break;
+                        }
+                    }
+                }
+                for(int i = 0; i < modDetail.versionNames.length; i++) {
+                    String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
+                            ? modDetail.mcVersionNames[i] : null;
+                    String name = modDetail.versionNames[i];
+                    boolean mcMatches = wantedMc != null && (wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc)));
+                    if(hasMcMatch && !mcMatches) continue;
+                    names.add(name);
+                    indices.add(i);
+                }
+                if(names.isEmpty()) { // fallback
+                    for(int i = 0; i < modDetail.versionNames.length; i++) {
+                        names.add(modDetail.versionNames[i]);
+                        indices.add(i);
+                    }
+                }
+                mDisplayedToOriginalIndex = new int[indices.size()];
+                for(int i = 0; i < indices.size(); i++) mDisplayedToOriginalIndex[i] = indices.get(i);
+                mVersionAdapter.setObjects(names);
             }
             mExtendedSpinner.setAdapter(mVersionAdapter);
             if(modDetail != null) {
                 // Preselect the file that matches this instance (from the active
                 // search filters, which default to the instance version/loader in
                 // mod mode) instead of always the first/newest version offered.
-                int bestIndex = pickBestVersionIndex(modDetail);
-                if(bestIndex >= 0) mExtendedSpinner.setSelection(bestIndex);
+                int bestOriginal = pickBestVersionIndex(modDetail);
+                int bestDisplayed = 0;
+                if(mDisplayedToOriginalIndex != null) {
+                    for(int i = 0; i < mDisplayedToOriginalIndex.length; i++) {
+                        if(mDisplayedToOriginalIndex[i] == bestOriginal) { bestDisplayed = i; break; }
+                    }
+                }
+                mExtendedSpinner.setSelection(bestDisplayed);
             }
             setInstallEnabled(isReady);
             mExtendedErrorTextView.setVisibility(isReady || modDetail != null ? View.GONE : View.VISIBLE);
