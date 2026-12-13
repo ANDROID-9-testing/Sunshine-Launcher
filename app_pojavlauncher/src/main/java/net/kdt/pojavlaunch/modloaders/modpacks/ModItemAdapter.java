@@ -326,13 +326,13 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             boolean hasMcMatch = false;
             if(mcVersion != null && depDetail.mcVersionNames != null) {
                 for(int i = 0; i < depDetail.versionUrls.length && i < depDetail.mcVersionNames.length; i++) {
-                    if(mcVersion.equals(depDetail.mcVersionNames[i])) { hasMcMatch = true; break; }
+                    if((mcVersion.equals(depDetail.mcVersionNames[i]) || containsVersionToken(depDetail.mcVersionNames[i], mcVersion))) { hasMcMatch = true; break; }
                 }
             }
             int best = -1, bestScore = Integer.MIN_VALUE;
             for(int i = 0; i < depDetail.versionUrls.length; i++) {
                 boolean mcMatches = mcVersion != null && depDetail.mcVersionNames != null && i < depDetail.mcVersionNames.length
-                        && mcVersion.equals(depDetail.mcVersionNames[i]);
+                        && (mcVersion.equals(depDetail.mcVersionNames[i]) || containsVersionToken(depDetail.mcVersionNames[i], mcVersion));
                 if(hasMcMatch && !mcMatches) continue;
                 int score = 0;
                 if(mcMatches) score += 2;
@@ -501,7 +501,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
                                 ? modDetail.mcVersionNames[i] : null;
                         String name = modDetail.versionNames[i];
-                        if(wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc))) {
+                        if((wantedMc.equals(mc) || (mc != null && containsVersionToken(mc, wantedMc))) || (name != null && containsVersionToken(name, wantedMc))) {
                             hasMcMatch = true;
                             break;
                         }
@@ -511,7 +511,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
                             ? modDetail.mcVersionNames[i] : null;
                     String name = modDetail.versionNames[i];
-                    boolean mcMatches = wantedMc != null && (wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc)));
+                    boolean mcMatches = wantedMc != null && ((wantedMc.equals(mc) || (mc != null && containsVersionToken(mc, wantedMc))) || (name != null && containsVersionToken(name, wantedMc)));
                     if(hasMcMatch && !mcMatches) continue;
                     names.add(name);
                     indices.add(i);
@@ -557,7 +557,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
                             ? modDetail.mcVersionNames[i] : null;
                     String name = modDetail.versionNames[i];
-                    if(wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc))) {
+                    if((wantedMc.equals(mc) || (mc != null && containsVersionToken(mc, wantedMc))) || (name != null && containsVersionToken(name, wantedMc))) {
                         hasMcMatch = true;
                         break;
                     }
@@ -570,11 +570,11 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                 String mc = (modDetail.mcVersionNames != null && i < modDetail.mcVersionNames.length)
                         ? modDetail.mcVersionNames[i] : null;
                 String name = modDetail.versionNames[i];
-                boolean mcMatches = wantedMc != null && (wantedMc.equals(mc) || (name != null && containsVersionToken(name, wantedMc)));
+                boolean mcMatches = wantedMc != null && ((wantedMc.equals(mc) || (mc != null && containsVersionToken(mc, wantedMc))) || (name != null && containsVersionToken(name, wantedMc)));
                 if(hasMcMatch && !mcMatches) continue; // never pick wrong MC version when a matching one exists
 
                 if(wantedMc != null) {
-                    if(wantedMc.equals(mc)) score += 4;
+                    if((wantedMc.equals(mc) || (mc != null && containsVersionToken(mc, wantedMc)))) score += 4;
                     if(name != null && containsVersionToken(name, wantedMc)) score += 2;
                 }
                 if(wantedLoader != null && name != null

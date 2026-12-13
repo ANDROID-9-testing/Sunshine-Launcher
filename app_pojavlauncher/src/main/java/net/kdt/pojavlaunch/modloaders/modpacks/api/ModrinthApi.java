@@ -121,7 +121,19 @@ public class ModrinthApi implements ModpackApi{
                 }
             } catch (Exception ignored) {}
 
-            mcNames[i] = version.get("game_versions").getAsJsonArray().get(0).getAsString();
+            // A single Modrinth version can support multiple MC versions; keep them all
+            // so version filtering/selection can match the selected MC version.
+            JsonArray gameVersions = version.getAsJsonArray("game_versions");
+            if(gameVersions != null && gameVersions.size() > 0) {
+                StringBuilder sb = new StringBuilder();
+                for(int gv = 0; gv < gameVersions.size(); gv++) {
+                    if(gv > 0) sb.append(",");
+                    sb.append(gameVersions.get(gv).getAsString());
+                }
+                mcNames[i] = sb.toString();
+            } else {
+                mcNames[i] = "";
+            }
             urls[i] = version.get("files").getAsJsonArray().get(0).getAsJsonObject().get("url").getAsString();
             // Assume there may not be hashes, in case the API changes
             JsonObject hashesMap = version.getAsJsonArray("files").get(0).getAsJsonObject()
