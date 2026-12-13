@@ -8,12 +8,13 @@ import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
-import org.mixinlite.injector.InjectLite;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = LevelPlot.class, priority = 900, remap = false)
 abstract class LevelPlotMixin implements PlotChunkLookup {
@@ -38,28 +39,28 @@ abstract class LevelPlotMixin implements PlotChunkLookup {
         return sablebettertps$mutationVersion;
     }
 
-    @InjectLite(method = "onBlockChange", at = @At("HEAD"), remap = false)
-    private void sablebettertps$onBlockChange(BlockPos pos, BlockState state) {
+    @Inject(method = "onBlockChange", at = @At("HEAD"), remap = false)
+    private void sablebettertps$onBlockChange(BlockPos pos, BlockState state, CallbackInfo ci) {
         sablebettertps$mutationVersion++;
     }
 
-    @InjectLite(method = "addChunkHolder", at = @At("HEAD"), remap = false)
-    private void sablebettertps$onAddChunkHolder(ChunkPos localChunkPos, PlotChunkHolder holder, boolean initializeLighting) {
+    @Inject(method = "addChunkHolder", at = @At("HEAD"), remap = false)
+    private void sablebettertps$onAddChunkHolder(ChunkPos localChunkPos, PlotChunkHolder holder, boolean initializeLighting, CallbackInfo ci) {
         sablebettertps$mutationVersion++;
     }
 
-    @InjectLite(method = "updateBoundingBox", at = @At("HEAD"), remap = false)
-    private void sablebettertps$onUpdateBoundingBox() {
+    @Inject(method = "updateBoundingBox", at = @At("HEAD"), remap = false)
+    private void sablebettertps$onUpdateBoundingBox(CallbackInfo ci) {
         sablebettertps$mutationVersion++;
     }
 
-    @InjectLite(method = "setBoundingBox", at = @At("HEAD"), remap = false)
-    private void sablebettertps$onSetBoundingBox(BoundingBox3ic bounds) {
+    @Inject(method = "setBoundingBox", at = @At("HEAD"), remap = false)
+    private void sablebettertps$onSetBoundingBox(BoundingBox3ic bounds, CallbackInfo ci) {
         sablebettertps$mutationVersion++;
     }
 
-    @InjectLite(method = "onRemove", at = @At("HEAD"), remap = false)
-    private void sablebettertps$onRemove() {
+    @Inject(method = "onRemove", at = @At("HEAD"), remap = false)
+    private void sablebettertps$onRemove(CallbackInfo ci) {
         sablebettertps$mutationVersion++;
     }
 }

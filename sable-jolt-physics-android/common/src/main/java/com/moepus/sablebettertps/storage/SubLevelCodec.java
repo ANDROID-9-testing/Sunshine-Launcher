@@ -3,7 +3,6 @@
 // Formal-Spec: formal/tla/AsyncTwoPhaseStorage.tla sha256:09eee253798ee6be2667fff02dd475672f835b5362eac07984a33fade4f02cab
 package com.moepus.sablebettertps.storage;
 
-import com.moepus.sablebettertps.rapier.SafeMotionReader;
 import com.mojang.serialization.Codec;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.SableConfig;
@@ -116,7 +115,6 @@ public final class SubLevelCodec {
         var container = SubLevelContainer.getContainer(sub.getLevel());
         if (sub.isRemoved() || container == null) return false;
         var pipeline = container.physicsSystem().getPipeline();
-        if (pipeline instanceof SafeMotionReader reader) return reader.sablebettertps$tryReadBodyMotion(sub, linear, angular);
         if (sub.getRuntimeId() < 0 || container.getSubLevel(sub.getUniqueId()) != sub) return false;
         try {
             pipeline.getLinearVelocity(sub, linear);

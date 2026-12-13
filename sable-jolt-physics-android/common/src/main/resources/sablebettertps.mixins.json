@@ -19,7 +19,6 @@
     "lifecycle.SubLevelContainerAllocationMixin",
     "compat.create.SchematicPlacePacketMixin",
     "ticket.PhysicsChunkTicketManagerMixin",
-    "tracking.SubLevelTrackingSystemMixin",
     "tracking.ServerPlayerTrackingMixin"
   ],
   "injectors": {

@@ -9,7 +9,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.Nullable;
-import org.mixinlite.injector.InjectLite;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
 
@@ -17,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.*;
 abstract class SubLevelStorageMixin implements CheckedSubLevelStorage {
     @Unique private SubLevelStorageEngine sablebettertps$io;
 
-    @InjectLite(method = "<init>", at = @At("RETURN"))
-    private void sablebettertps$open(Path path) throws IOException {
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void sablebettertps$open(Path path, CallbackInfo ci) throws IOException {
         sablebettertps$io = new SubLevelStorageEngine(path);
     }
 

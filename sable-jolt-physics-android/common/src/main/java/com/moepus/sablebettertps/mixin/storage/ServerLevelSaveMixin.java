@@ -3,22 +3,22 @@
 // Formal-Spec: formal/tla/AsyncTwoPhaseStorage.tla sha256:09eee253798ee6be2667fff02dd475672f835b5362eac07984a33fade4f02cab
 package com.moepus.sablebettertps.mixin.storage;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.moepus.sablebettertps.storage.AsyncSaveScope;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProgressListener;
-import org.mixinlite.injector.MethodScope;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(ServerLevel.class)
 abstract class ServerLevelSaveMixin {
-    @MethodScope(method = "save(Lnet/minecraft/util/ProgressListener;ZZ)V", exit = "sablebettertps$endSave")
-    private Boolean sablebettertps$beginSave(ProgressListener listener, boolean flush, boolean skip) {
-        return AsyncSaveScope.enter(!flush);
-    }
-
-    @Unique
-    private void sablebettertps$endSave(Boolean previous) {
-        AsyncSaveScope.exit(previous);
+    @WrapMethod(method = "save(Lnet/minecraft/util/ProgressListener;ZZ)V")
+    private void sablebettertps$wrapSave(ProgressListener listener, boolean flush, boolean skip, Operation<Void> original) {
+        Boolean previous = AsyncSaveScope.enter(!flush);
+        try {
+            original.call(listener, flush, skip);
+        } finally {
+            AsyncSaveScope.exit(previous);
+        }
     }
 }

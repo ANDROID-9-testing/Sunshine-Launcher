@@ -3,6 +3,7 @@ package com.moepus.sablebettertps.mixin.collision;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReceiver;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.moepus.sablebettertps.collision.CollisionScratchAccess;
@@ -15,28 +16,28 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniondc;
-import org.mixinlite.injector.MethodScope;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = SubLevelEntityCollision.class, priority = 900, remap = false)
 abstract class SubLevelEntityCollisionMixin {
-    @MethodScope(method = "collide", exit = "sablebettertps$exitCollide", skipExitOnNull = true, remap = false)
-    private static LevelReusedVectors sablebettertps$enterCollide(
+    @WrapMethod(method = "collide", remap = false)
+    private static Vec3 sablebettertps$wrapCollide(
             Entity entity,
             Vec3 collisionMotionMoj,
             Vec3 velocityMotionMoj,
-            LevelReusedVectors sink) {
+            LevelReusedVectors sink,
+            Operation<Vec3> original) {
         if (sink != null) {
             ((CollisionScratchAccess) sink).sablebettertps$enterScope();
         }
-        return sink;
-    }
-
-    @Unique
-    private static void sablebettertps$exitCollide(LevelReusedVectors sink) {
-        ((CollisionScratchAccess) sink).sablebettertps$exitScope();
+        try {
+            return original.call(entity, collisionMotionMoj, velocityMotionMoj, sink);
+        } finally {
+            if (sink != null) {
+                ((CollisionScratchAccess) sink).sablebettertps$exitScope();
+            }
+        }
     }
 
     @ModifyExpressionValue(method = "collide", at = @At(value = "INVOKE",
