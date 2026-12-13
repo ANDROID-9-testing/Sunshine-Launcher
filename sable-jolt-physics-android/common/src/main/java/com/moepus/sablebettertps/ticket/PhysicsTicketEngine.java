@@ -1,7 +1,6 @@
 // Formal-Spec: formal/SableBetterTpsVerify/PhysicsTicketDelta.lean sha256:064fbad25ae1f78c434a0b3d6370a6aaa2f45b53b35c03eeba9691e2ac97c343
 package com.moepus.sablebettertps.ticket;
 
-import dev.ryanhcode.sable.SableConfig;
 import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
 import dev.ryanhcode.sable.api.sublevel.*;
 import dev.ryanhcode.sable.companion.math.*;

@@ -5,7 +5,6 @@ package com.moepus.sablebettertps.storage;
 
 import com.moepus.sablebettertps.storage.SectorFileStore.Key;
 import com.mojang.logging.LogUtils;
-import dev.ryanhcode.sable.SableServerConfig;
 import dev.ryanhcode.sable.sublevel.storage.holding.*;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelData;
 import dev.ryanhcode.sable.sublevel.storage.serialization.SubLevelSerializer;
@@ -886,7 +885,7 @@ public final class SubLevelStorageEngine implements Closeable {
                 if (entry.getValue().empty()) {
                     entry.getValue().close();
                     it.remove();
-                    if (SableServerConfig.SUB_LEVEL_STORAGE_PRUNING.get()) Files.deleteIfExists(entry.getKey().path(folder));
+                    if (true /* SableServerConfig.SUB_LEVEL_STORAGE_PRUNING default */) Files.deleteIfExists(entry.getKey().path(folder));
                 }
             }
         }
@@ -957,7 +956,7 @@ public final class SubLevelStorageEngine implements Closeable {
             try (var file = new SectorFileStore(folder, image.key(), false)) {
                 empty = file.empty();
             }
-            if (empty && SableServerConfig.SUB_LEVEL_STORAGE_PRUNING.get()) Files.deleteIfExists(path);
+            if (empty /* SableServerConfig.SUB_LEVEL_STORAGE_PRUNING default=true */) Files.deleteIfExists(path);
         }
     }
 
