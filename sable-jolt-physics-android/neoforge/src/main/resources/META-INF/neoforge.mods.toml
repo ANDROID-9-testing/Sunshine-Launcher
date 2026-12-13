@@ -37,3 +37,6 @@ side = "BOTH"
 
 [[mixins]]
 config = "sable_jolt_physics.mixins.json"
+
+[[mixins]]
+config = "sablebettertps.mixins.json"

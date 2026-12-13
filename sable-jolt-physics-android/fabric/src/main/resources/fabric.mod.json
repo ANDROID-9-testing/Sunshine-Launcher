@@ -22,7 +22,8 @@
     ]
   },
   "mixins": [
-    "sable_jolt_physics.mixins.json"
+    "sable_jolt_physics.mixins.json",
+    "sablebettertps.mixins.json"
   ],
   "depends": {
     "fabricloader": ">=0.16.0",
