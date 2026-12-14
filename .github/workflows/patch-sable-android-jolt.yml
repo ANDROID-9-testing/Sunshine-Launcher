@@ -1,0 +1,80 @@
+name: Patch Sable Android (Jolt-only)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download Sable Android NeoForge jar
+        run: |
+          set -euxo pipefail
+          curl -L -o sable-ANDROID.jar "https://github.com/aksksklskdamkwkskskd-del/sable_android/releases/download/mc1.21.1-2.0.6-neoforge/sable-ANDROID-mc1.21.1-2.0.6-neoforge.jar"
+
+      - name: Create patched provider source
+        run: |
+          mkdir -p src/net/minecraft/server/level
+          cat > src/net/minecraft/server/level/ServerLevel.java << 'JAVA'
+          package net.minecraft.server.level;
+          public class ServerLevel {}
+          JAVA
+
+          mkdir -p src/dev/ryanhcode/sable/physics/impl/rapier
+          cat > src/dev/ryanhcode/sable/physics/impl/rapier/RapierPhysicsPipelineProvider.java << 'JAVA'
+          package dev.ryanhcode.sable.physics.impl.rapier;
+
+          import dev.ryanhcode.sable.api.physics.PhysicsPipeline;
+          import dev.ryanhcode.sable.api.physics.PhysicsPipelineProvider;
+          import net.minecraft.server.level.ServerLevel;
+
+          public final class RapierPhysicsPipelineProvider implements PhysicsPipelineProvider {
+
+              @Override
+              public PhysicsPipeline createPipeline(ServerLevel level) {
+                  // Prefer Jolt backend when the Sable Jolt addon is present.
+                  try {
+                      Class<?> cls = Class.forName("dev.behindthescenery.sablejolt.JoltPhysicsPipelineProvider");
+                      Object provider = cls.getDeclaredConstructor().newInstance();
+                      boolean useJolt = (boolean) cls.getMethod("useJolt").invoke(null);
+                      if (useJolt) {
+                          System.out.println("[SableAndroidPatch] Using Jolt backend (Rapier disabled)");
+                          return (PhysicsPipeline) cls.getMethod("createPipeline", ServerLevel.class).invoke(provider, level);
+                      }
+                  } catch (Throwable t) {
+                      System.out.println("[SableAndroidPatch] Jolt backend not used, falling back to Rapier: " + t);
+                  }
+                  return new RapierPhysicsPipeline(level);
+              }
+          }
+          JAVA
+
+      - name: Compile patched class
+        run: |
+          set -euxo pipefail
+          mkdir -p out
+          find src -name "*.java" > sources.txt
+          javac -source 17 -target 17 -classpath sable-ANDROID.jar -d out @sources.txt
+          echo "Compiled:"
+          find out -name "*.class"
+
+      - name: Patch jar
+        run: |
+          set -euxo pipefail
+          cp sable-ANDROID.jar sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar
+          jar uf sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar -C out dev/ryanhcode/sable/physics/impl/rapier/RapierPhysicsPipelineProvider.class
+          echo "Patched jar:"
+          ls -lh sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar
+
+      - name: Upload patched jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: sable-ANDROID-jolt-patched
+          path: sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar
+          if-no-files-found: error
