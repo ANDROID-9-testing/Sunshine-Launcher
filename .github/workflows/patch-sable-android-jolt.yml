@@ -68,7 +68,7 @@ jobs:
           set -euxo pipefail
           mkdir -p out
           find src -name "*.java" > sources.txt
-          javac -source 17 -target 17 -classpath inner/sable_rapier.jar -d out @sources.txt
+          javac -source 17 -target 17 -classpath "inner/sable_rapier.jar:sable-ANDROID.jar" -d out @sources.txt
           echo "Compiled:"
           find out -name "*.class"
 
