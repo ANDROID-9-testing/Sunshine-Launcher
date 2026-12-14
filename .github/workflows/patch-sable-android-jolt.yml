@@ -17,6 +17,14 @@ jobs:
         run: |
           set -euxo pipefail
           curl -L -o sable-ANDROID.jar "https://github.com/aksksklskdamkwkskskd-del/sable_android/releases/download/mc1.21.1-2.0.6-neoforge/sable-ANDROID-mc1.21.1-2.0.6-neoforge.jar"
+          unzip -l sable-ANDROID.jar | grep rapier
+
+      - name: Extract nested rapier jar
+        run: |
+          set -euxo pipefail
+          mkdir -p inner
+          unzip -p sable-ANDROID.jar META-INF/jarjar/dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.6.jar > inner/sable_rapier.jar
+          jar tf inner/sable_rapier.jar | grep RapierPhysicsPipeline
 
       - name: Create patched provider source
         run: |
@@ -60,15 +68,20 @@ jobs:
           set -euxo pipefail
           mkdir -p out
           find src -name "*.java" > sources.txt
-          javac -source 17 -target 17 -classpath sable-ANDROID.jar -d out @sources.txt
+          javac -source 17 -target 17 -classpath inner/sable_rapier.jar -d out @sources.txt
           echo "Compiled:"
           find out -name "*.class"
 
-      - name: Patch jar
+      - name: Patch jars
         run: |
           set -euxo pipefail
+          jar uf inner/sable_rapier.jar -C out dev/ryanhcode/sable/physics/impl/rapier/RapierPhysicsPipelineProvider.class
           cp sable-ANDROID.jar sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar
-          jar uf sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar -C out dev/ryanhcode/sable/physics/impl/rapier/RapierPhysicsPipelineProvider.class
+          jar uf sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar -C inner META-INF/jarjar/dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.6.jar 2>/dev/null || true
+          # jar uf with nested path needs the file at that path
+          mkdir -p repack/META-INF/jarjar
+          cp inner/sable_rapier.jar repack/META-INF/jarjar/dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.6.jar
+          jar uf sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar -C repack META-INF/jarjar/dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.6.jar
           echo "Patched jar:"
           ls -lh sable-ANDROID-jolt-patched-mc1.21.1-2.0.6-neoforge.jar
 
