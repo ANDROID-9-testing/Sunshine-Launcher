@@ -31,7 +31,10 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/android/aarch64/com/github/stephengold"
           unzip -j /tmp/jolt-android.aar "jni/arm64-v8a/libjoltjni.so" -d /tmp/jolt
           cp /tmp/jolt/libjoltjni.so "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/android/aarch64/com/github/stephengold/libjoltjni.so"
-          ls -lh "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/android/aarch64/com/github/stephengold/libjoltjni.so"
+          # Also override linux/aarch64 resource so Pojav/Amethyst (reports as Linux) gets Android native.
+          mkdir -p "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/linux/aarch64/com/github/stephengold"
+          cp /tmp/jolt/libjoltjni.so "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/linux/aarch64/com/github/stephengold/libjoltjni.so"
+          ls -lh "$GITHUB_WORKSPACE/sable-jolt-physics-android/common/src/main/resources/"*/aarch64/com/github/stephengold/libjoltjni.so
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -41,6 +44,22 @@ jobs:
       - name: Build Sable Jolt Physics mod jars
         working-directory: sable-jolt-physics-android
         run: gradle build --stacktrace
+
+      - name: Patch jars (ensure Android native used for Linux aarch64/Pojav)
+        run: |
+          set -euxo pipefail
+          SO=/tmp/jolt/libjoltjni.so
+          for jar in sable-jolt-physics-android/neoforge/build/libs/*.jar sable-jolt-physics-android/fabric/build/libs/*.jar; do
+            [ -f "$jar" ] || continue
+            mkdir -p /tmp/fix/linux/aarch64/com/github/stephengold
+            mkdir -p /tmp/fix/android/aarch64/com/github/stephengold
+            cp "$SO" /tmp/fix/linux/aarch64/com/github/stephengold/libjoltjni.so
+            cp "$SO" /tmp/fix/android/aarch64/com/github/stephengold/libjoltjni.so
+            jar uf "$jar" -C /tmp/fix linux/aarch64/com/github/stephengold/libjoltjni.so
+            jar uf "$jar" -C /tmp/fix android/aarch64/com/github/stephengold/libjoltjni.so
+          done
+          echo "Patched natives in jars:"
+          unzip -l sable-jolt-physics-android/neoforge/build/libs/sable-jolt-physics-neoforge-*.jar | grep libjoltjni || true
 
       - name: Upload mod jars
         uses: actions/upload-artifact@v4

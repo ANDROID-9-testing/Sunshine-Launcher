@@ -87,7 +87,15 @@ public final class JoltNative {
             prefix = "osx";
             suffix = "lib" + LIB_NAME + ".dylib";
         } else {
-            prefix = isAndroid() ? "android" : "linux";
+            boolean androidEnv = isAndroid();
+            if (!androidEnv && "aarch64".equals(arch)) {
+                // Pojav/Amethyst reports as Linux but runs on Android; the Linux aarch64 native
+                // depends on libstdc++.so.6 which Android does not provide. Use Android native.
+                String tmp = System.getProperty("java.io.tmpdir", "");
+                String t = tmp.replace('\\', '/');
+                androidEnv = t.startsWith("/data/") || t.startsWith("/data/user/") || t.contains("/code_cache");
+            }
+            prefix = androidEnv ? "android" : "linux";
             suffix = "lib" + LIB_NAME + ".so";
         }
         return prefix + "/" + arch + "/com/github/stephengold/" + suffix;
