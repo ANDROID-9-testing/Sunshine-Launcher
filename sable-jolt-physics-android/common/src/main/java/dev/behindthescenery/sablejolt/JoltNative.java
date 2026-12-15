@@ -38,16 +38,19 @@ public final class JoltNative {
     }
 
     private static Path resolveNativeDir() {
-        // On Android, /storage/emulated/0 is blocked by linker namespace (clns-4) in some runtimes,
-        // so prefer the app-internal temp/cache dir which is dlopen-allowed.
-        if (isAndroid()) {
-            try {
-                String tmp = System.getProperty("java.io.tmpdir");
-                if (tmp != null && !tmp.isEmpty()) {
+        // On Android/Pojav runtimes, /storage/emulated/0 can be blocked by linker namespace (clns-4).
+        // Prefer app-internal tmp/cache dir when it looks internal (dlopen-allowed).
+        try {
+            String tmp = System.getProperty("java.io.tmpdir");
+            if (tmp != null && !tmp.isEmpty()) {
+                String t = tmp.replace('\\', '/');
+                boolean internal = t.startsWith("/data/") || t.startsWith("/data/user/") || t.contains("/code_cache");
+                if (isAndroid() || internal) {
                     return Paths.get(tmp).resolve("sable-jolt-natives").normalize();
                 }
-            } catch (Throwable ignored) {}
-        }
+            }
+        } catch (Throwable ignored) {}
+
         Path gameDir = null;
         try {
             gameDir = dev.ryanhcode.sable.platform.SableLoaderPlatform.INSTANCE.getGameDirectory();
