@@ -182,6 +182,9 @@ public final class SixDofMotors {
         if (axisOrdinal >= 3) {
             final Body b1 = constraint.getBody1();
             final Body b2 = constraint.getBody2();
+            if (b2 == null || !b2.isDynamic()) {
+                return;
+            }
             b1.getRotation(QR1.get());
             b2.getRotation(QR2.get());
             final Quat r1 = QR1.get();
@@ -320,6 +323,9 @@ public final class SixDofMotors {
 
             final Body b1 = constraint.getBody1();
             final Body b2 = constraint.getBody2();
+            if (b2 == null || !b2.isDynamic()) {
+                return;
+            }
 
             // Unlimited grip (the creative physics staff sends hasForceLimit=false)
             // ignores the object's mass for responsiveness: fixed gain instead
@@ -444,6 +450,9 @@ public final class SixDofMotors {
 
         final Body b1 = constraint.getBody1();
         final Body b2 = constraint.getBody2();
+            if (b2 == null || !b2.isDynamic()) {
+                return;
+            }
 
         // ANGULAR: direct torque drive (Jolt velocity motors proved unreliable
         // here). Spring-damper towards the target orientation, force-limited by
@@ -748,6 +757,9 @@ public final class SixDofMotors {
         try {
             final Body b1 = constraint.getBody1();
             final Body b2 = constraint.getBody2();
+            if (b2 == null || !b2.isDynamic()) {
+                return;
+            }
 
             b1.getCenterOfMassPosition(C_COM.get());
             b2.getCenterOfMassPosition(C_COM2.get());

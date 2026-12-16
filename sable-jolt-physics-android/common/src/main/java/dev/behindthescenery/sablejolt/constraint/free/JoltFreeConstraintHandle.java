@@ -180,6 +180,11 @@ public class JoltFreeConstraintHandle extends JoltConstraintHandle implements Fr
 
     @Override
     protected void setMotorImpl(final int axisOrdinal, final double target, final double stiffness, final double damping, final boolean hasForceLimit, final double maxForce) {
+        // Rope damper (Create Aeronautics/Loconautics): damping-only, no stiffness, no force limit.
+        // Not a physics-staff servo; applying servo logic would drive static/ground bodies.
+        if (stiffness == 0.0 && damping > 0.0 && !hasForceLimit) {
+            return;
+        }
         final JoltPhysicsScene.JointRecord record = this.record();
         if (record == null || !(record.constraint instanceof final SixDofConstraint constraint)) {
             return;
