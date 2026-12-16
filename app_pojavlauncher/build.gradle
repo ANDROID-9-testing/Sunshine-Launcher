@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application' version '9.3.1'
 }
 
-def sunshineRevision = 44
+def sunshineRevision = 45
 // CI passes -PsunshineBuildNumber=<run number> so the update checker can
 // compare the installed build against the latest GitHub release number.
 def sunshineBuildNumber = project.hasProperty('sunshineBuildNumber') ? project.property('sunshineBuildNumber').toString().toInteger() : 0

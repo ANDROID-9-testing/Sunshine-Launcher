@@ -2,6 +2,7 @@ package net.kdt.pojavlaunch.modloaders.modpacks;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.app.AlertDialog;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.view.LayoutInflater;
@@ -42,6 +43,8 @@ import net.kdt.pojavlaunch.value.launcherprofiles.MinecraftProfile;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
@@ -214,7 +217,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                                     mModDetail,
                                     original);
                         } else {
-                            installModToCurrentInstance(mExtendedButton.getContext(), mModDetail, original);
+                            confirmAndInstallMod(mExtendedButton.getContext(), mModDetail, original);
                         }
                     });
                     mExtendedSpinner.setAdapter(mLoadingAdapter);
@@ -265,7 +268,51 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             mSourceView = view.findViewById(R.id.mod_source_imageview);
         }
 
-        private void installModToCurrentInstance(Context context, ModDetail modDetail, int selectedVersion) {
+        private void confirmAndInstallMod(Context context, ModDetail modDetail, int selectedVersion) {
+            ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.global_waiting);
+            final Context appContext = context.getApplicationContext();
+            PojavApplication.sExecutorService.execute(() -> {
+                List<PlannedDependency> plan = Collections.emptyList();
+                String planError = null;
+                try {
+                    LauncherProfiles.load();
+                    MinecraftProfile profile = LauncherProfiles.mainProfileJson.profiles.get(LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ""));
+                    if(profile == null) profile = LauncherProfiles.getCurrentProfile();
+                    String mcVersion = Tools.getMcVersionFromProfile(profile);
+                    String modloader = Tools.getModLoaderFromProfile(profile);
+                    plan = collectRequiredDependenciesPlan(modDetail, selectedVersion, mcVersion, modloader);
+                } catch (Exception e) {
+                    planError = e.getMessage();
+                }
+                final List<PlannedDependency> finalPlan = plan;
+                final String finalPlanError = planError;
+                Tools.runOnUiThread(() -> {
+                    ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
+                    String mainName = modDetail.versionNames[selectedVersion];
+                    StringBuilder deps = new StringBuilder();
+                    if (finalPlan.isEmpty()) {
+                        if (finalPlanError != null) deps.append("- (failed to resolve dependencies: ").append(finalPlanError).append(")");
+                    } else {
+                        for (PlannedDependency dep : finalPlan) {
+                            if (deps.length() > 0) deps.append('\n');
+                            deps.append("- ").append(dep.name);
+                        }
+                    }
+                    String message = finalPlan.isEmpty() && finalPlanError == null
+                            ? context.getString(R.string.mod_download_confirm_message_no_deps, mainName)
+                            : context.getString(R.string.mod_download_confirm_message, mainName,
+                                deps.length() == 0 ? "- (none)" : deps.toString());
+                    new AlertDialog.Builder(context)
+                            .setTitle(R.string.mod_download_confirm_title)
+                            .setMessage(message)
+                            .setPositiveButton(R.string.mod_download_confirm_positive, (d, w) -> installModToCurrentInstance(appContext, modDetail, selectedVersion, finalPlan))
+                            .setNegativeButton(R.string.mod_download_confirm_negative, null)
+                            .show();
+                });
+            });
+        }
+
+        private void installModToCurrentInstance(Context appContext, ModDetail modDetail, int selectedVersion, List<PlannedDependency> plannedDeps) {
             ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.global_waiting);
             PojavApplication.sExecutorService.execute(() -> {
                 try {
@@ -282,23 +329,21 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                             // so they must be converted to doubles first or String.format
                             // throws IllegalFormatConversionException (f != Integer).
                             (curr, max) -> ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, (int) Math.max((max > 0 ? curr*100/max : 0),0), R.string.mod_download_progress, curr / 1048576.0, max / 1048576.0));
-                    // Also fetch every required dependency of this mod (transitively),
-                    // picking versions for this instance's game version/loader.
+                    // Download required dependencies resolved/confirmed by the user.
                     int downloadedDeps = 0;
                     try {
-                        downloadedDeps = downloadRequiredDependencies(modsDir, modDetail, selectedVersion,
-                                Tools.getMcVersionFromProfile(profile), Tools.getModLoaderFromProfile(profile));
+                        downloadedDeps = downloadPlannedDependencies(modsDir, plannedDeps);
                     } catch (Exception depError) {
                         System.out.println("Failed to download some mod dependencies: " + depError);
                     }
                     ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
                     final int depCount = downloadedDeps;
-                    Tools.runOnUiThread(() -> Toast.makeText(context, depCount > 0
-                            ? context.getString(R.string.mod_download_success_with_deps, out.getName(), depCount)
-                            : context.getString(R.string.mod_download_success, out.getName()), Toast.LENGTH_LONG).show());
+                    Tools.runOnUiThread(() -> Toast.makeText(appContext, depCount > 0
+                            ? appContext.getString(R.string.mod_download_success_with_deps, out.getName(), depCount)
+                            : appContext.getString(R.string.mod_download_success, out.getName()), Toast.LENGTH_LONG).show());
                 } catch (Exception e) {
                     ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
-                    Tools.showErrorRemote(context, R.string.mod_download_failed, e);
+                    Tools.showErrorRemote(appContext, R.string.mod_download_failed, e);
                 }
             });
         }
@@ -347,22 +392,27 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             return best != -1 ? best : 0;
         }
 
+        private static class PlannedDependency {
+            final ModDetail detail;
+            final int versionIndex;
+            final String name;
+            PlannedDependency(ModDetail detail, int versionIndex, String name) {
+                this.detail = detail; this.versionIndex = versionIndex; this.name = name;
+            }
+        }
+
         /**
-         * Download all required dependencies of the selected mod version (and their
-         * own required dependencies, breadth-first) into the instance mods folder.
-         * Optional/embedded/incompatible dependencies are skipped. Returns how many
-         * dependency files were actually downloaded. Failures of individual
-         * dependencies are logged and skipped so the main mod stays installed.
-         * Note: all dependencies are resolved through the same source as the root mod.
+         * Resolve required dependencies (transitively) for confirmation display.
+         * No files are downloaded here.
          */
-        private int downloadRequiredDependencies(File modsDir, ModDetail rootDetail, int rootVersion, String mcVersion, String modloader) {
+        private List<PlannedDependency> collectRequiredDependenciesPlan(ModDetail rootDetail, int rootVersion, String mcVersion, String modloader) {
+            List<PlannedDependency> plan = new ArrayList<>();
             if(rootDetail.dependencies == null || rootVersion < 0 || rootVersion >= rootDetail.dependencies.length
-                    || rootDetail.dependencies[rootVersion] == null) return 0;
+                    || rootDetail.dependencies[rootVersion] == null) return plan;
             Deque<ModDetail.Dependencies[]> queue = new ArrayDeque<>();
             Set<String> seenProjectIds = new HashSet<>();
             seenProjectIds.add(rootDetail.id);
             queue.add(rootDetail.dependencies[rootVersion]);
-            int downloaded = 0;
             while(!queue.isEmpty() && seenProjectIds.size() <= 25) {
                 for(ModDetail.Dependencies dep : queue.poll()) {
                     if(dep == null || dep.project_id == null || seenProjectIds.contains(dep.project_id)) continue;
@@ -374,24 +424,41 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         if(depDetail == null) continue;
                         int depIndex = pickDependencyVersion(depDetail, dep, mcVersion, modloader);
                         if(depIndex < 0) continue;
-                        File depOut = new File(modsDir, sanitizeModFileName(depDetail.versionNames[depIndex]));
-                        if(!depOut.exists()) {
-                            DownloadUtils.downloadFileMonitored(depDetail.versionUrls[depIndex], depOut, new byte[8192],
-                                    (curr, max) -> ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, (int) Math.max((max > 0 ? curr*100/max : 0),0), R.string.mod_download_progress, curr / 1048576.0, max / 1048576.0));
-                            downloaded++;
-                        }
+                        String name = (depDetail.versionNames != null && depIndex < depDetail.versionNames.length && depDetail.versionNames[depIndex] != null)
+                                ? depDetail.versionNames[depIndex]
+                                : (depDetail.title != null ? depDetail.title : dep.project_id);
+                        plan.add(new PlannedDependency(depDetail, depIndex, name));
                         if(depDetail.dependencies != null && depIndex < depDetail.dependencies.length
                                 && depDetail.dependencies[depIndex] != null) {
                             queue.add(depDetail.dependencies[depIndex]);
                         }
                     } catch (Exception depError) {
-                        System.out.println("Failed to download dependency " + dep.project_id + ": " + depError);
+                        System.out.println("Failed to resolve dependency " + dep.project_id + ": " + depError);
                     }
+                }
+            }
+            return plan;
+        }
+
+        /**
+         * Download a previously resolved dependency plan. Returns how many files
+         * were actually downloaded (skips existing files).
+         */
+        private int downloadPlannedDependencies(File modsDir, List<PlannedDependency> plannedDeps) throws Exception {
+            if(plannedDeps == null || plannedDeps.isEmpty()) return 0;
+            int downloaded = 0;
+            for(PlannedDependency dep : plannedDeps) {
+                if(dep == null || dep.detail == null) continue;
+                if(dep.versionIndex < 0 || dep.detail.versionUrls == null || dep.versionIndex >= dep.detail.versionUrls.length) continue;
+                File depOut = new File(modsDir, sanitizeModFileName(dep.detail.versionNames[dep.versionIndex]));
+                if(!depOut.exists()) {
+                    DownloadUtils.downloadFileMonitored(dep.detail.versionUrls[dep.versionIndex], depOut, new byte[8192],
+                            (curr, max) -> ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, (int) Math.max((max > 0 ? curr*100/max : 0),0), R.string.mod_download_progress, curr / 1048576.0, max / 1048576.0));
+                    downloaded++;
                 }
             }
             return downloaded;
         }
-
         public void setStateLimited(ModItem item) {
             mModDetail = null;
             mModItem = item;
