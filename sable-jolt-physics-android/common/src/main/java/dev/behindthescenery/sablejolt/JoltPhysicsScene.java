@@ -4293,6 +4293,7 @@ public final class JoltPhysicsScene {
 
     private DistanceConstraint createRopeJoint(final int joltIdA, final int joltIdB, final double length) {
         final DistanceConstraintSettings settings = new DistanceConstraintSettings();
+        settings.setSpace(com.github.stephengold.joltjni.enumerate.EConstraintSpace.LocalToBodyCom);
         settings.setPoint1(RVec3.sZero());
         settings.setPoint2(RVec3.sZero());
         settings.setMinDistance(0.0f);

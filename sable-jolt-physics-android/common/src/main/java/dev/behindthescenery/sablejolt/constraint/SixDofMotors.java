@@ -521,7 +521,9 @@ public final class SixDofMotors {
                                 (float) (qx * inv), (float) (qy * inv), (float) (qz * inv), (float) (qw * inv),
                                 EActivation.Activate);
                     }
-                    b2.setAngularVelocity(0.0f, 0.0f, 0.0f);
+                    if (b2.isDynamic()) {
+                        b2.setAngularVelocity(0.0f, 0.0f, 0.0f);
+                    }
                 }
                 return;
             }
