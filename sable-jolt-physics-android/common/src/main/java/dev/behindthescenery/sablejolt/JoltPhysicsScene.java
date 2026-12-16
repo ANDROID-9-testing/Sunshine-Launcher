@@ -4472,6 +4472,8 @@ public final class JoltPhysicsScene {
         attachment.z = z;
         attachment.constraint = constraint;
         this.countAttachment(mountBody, 1);
+        try { this.bi.activateBody(ropeBody); } catch (Throwable ignored) {}
+        try { this.bi.activateBody(mountBody); } catch (Throwable ignored) {}
         System.out.println("[SableJoltRope] attachment created ropeId=" + ropeId + " end=" + end + " mountBody=" + mountBody + " ropeBody=" + ropeBody + " point1=(" + (x-comX) + "," + (y-comY) + "," + (z-comZ) + ")");
 
         if (end) {
