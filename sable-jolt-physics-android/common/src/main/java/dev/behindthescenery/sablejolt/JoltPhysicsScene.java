@@ -4325,6 +4325,7 @@ public final class JoltPhysicsScene {
         }
 
         this.ropes.put(id, strand);
+        System.out.println("[SableJoltRope] createRope id=" + id + " points=" + strand.points.size() + " joints=" + strand.joints.size() + " pointRadius=" + pointRadius + " firstJointLength=" + firstJointLength);
         return id;
     }
 
@@ -4437,13 +4438,16 @@ public final class JoltPhysicsScene {
 
     public void setRopeAttachment(final long ropeId, final int subLevelId, final double x, final double y, final double z, final boolean end) {
         final RopeStrand strand = this.ropes.get(ropeId);
+        System.out.println("[SableJoltRope] setRopeAttachment ropeId=" + ropeId + " subLevelId=" + subLevelId
+                + " pos=(" + x + "," + y + "," + z + ") end=" + end
+                + " strand=" + (strand != null) + " points=" + (strand != null ? strand.points.size() : -1));
         if (strand == null || strand.points.isEmpty()) {
+            System.out.println("[SableJoltRope] setRopeAttachment skipped: missing strand/points");
             return;
         }
-
-        final int ropeBody = end ? strand.points.getInt(strand.points.size() - 1) : strand.points.getInt(0);
         final SableBody mountSb = subLevelId != -1 ? this.bodies.get(subLevelId) : null;
         if (subLevelId != -1 && (mountSb == null || mountSb.body == null)) {
+            System.out.println("[SableJoltRope] setRopeAttachment FAILED: mount subLevel not found id=" + subLevelId);
             return;
         }
         final int mountBody = mountSb != null ? mountSb.joltId : this.groundBodyId;
@@ -4467,6 +4471,7 @@ public final class JoltPhysicsScene {
         attachment.z = z;
         attachment.constraint = constraint;
         this.countAttachment(mountBody, 1);
+        System.out.println("[SableJoltRope] attachment created ropeId=" + ropeId + " end=" + end + " mountBody=" + mountBody + " ropeBody=" + ropeBody + " point1=(" + (x-comX) + "," + (y-comY) + "," + (z-comZ) + ")");
 
         if (end) {
             if (strand.end != null) {
