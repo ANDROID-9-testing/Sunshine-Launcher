@@ -757,9 +757,6 @@ public final class SixDofMotors {
         try {
             final Body b1 = constraint.getBody1();
             final Body b2 = constraint.getBody2();
-            if (b2 == null || !b2.isDynamic()) {
-                return;
-            }
 
             b1.getCenterOfMassPosition(C_COM.get());
             b2.getCenterOfMassPosition(C_COM2.get());
