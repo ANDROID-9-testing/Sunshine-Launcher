@@ -4315,6 +4315,7 @@ public final class JoltPhysicsScene {
         strand.firstJointLength = firstJointLength;
 
         for (int i = 0; i < pointCount; i++) {
+            System.out.println("[SableJoltRope] createRope point[" + i + "]=" + points[i * 3] + "," + points[i * 3 + 1] + "," + points[i * 3 + 2]);
             final int point = this.createRopePoint(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], pointRadius);
             if (point != -1) {
                 strand.points.add(point);
