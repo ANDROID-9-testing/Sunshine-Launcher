@@ -4445,6 +4445,7 @@ public final class JoltPhysicsScene {
             System.out.println("[SableJoltRope] setRopeAttachment skipped: missing strand/points");
             return;
         }
+        final int ropeBody = end ? strand.points.getInt(strand.points.size() - 1) : strand.points.getInt(0);
         final SableBody mountSb = subLevelId != -1 ? this.bodies.get(subLevelId) : null;
         if (subLevelId != -1 && (mountSb == null || mountSb.body == null)) {
             System.out.println("[SableJoltRope] setRopeAttachment FAILED: mount subLevel not found id=" + subLevelId);
