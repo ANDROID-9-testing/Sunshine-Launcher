@@ -392,7 +392,7 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             return best != -1 ? best : 0;
         }
 
-        private static class PlannedDependency {
+        private class PlannedDependency {
             final ModDetail detail;
             final int versionIndex;
             final String name;
