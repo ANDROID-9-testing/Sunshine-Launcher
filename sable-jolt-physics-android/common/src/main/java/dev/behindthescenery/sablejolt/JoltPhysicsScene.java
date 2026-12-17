@@ -4300,7 +4300,7 @@ public final class JoltPhysicsScene {
         settings.setMaxDistance((float) length);
         final SpringSettings spring = settings.getLimitsSpringSettings();
         spring.setMode(ESpringMode.FrequencyAndDamping);
-        spring.setFrequency(30.0f);
+        spring.setFrequency(60.0f);
         spring.setDamping(1.0f);
         return (DistanceConstraint) this.createConstraint(settings, joltIdA, joltIdB);
     }
