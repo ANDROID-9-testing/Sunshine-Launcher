@@ -580,15 +580,34 @@ public class JREUtils {
             }
         }
 
-        String pluginLib = Tools.getCachedRendererPluginLib(renderLibrary);
+        // GL4ES is published under two names: the maintained Krypton Wrapper build
+        // is libng_gl4es.so, while classic GL4ES plugins ship libgl4es.so. Try both
+        // so an external plugin is used whichever name it happens to use.
+        String[] libCandidates = "libng_gl4es.so".equals(renderLibrary)
+                ? new String[]{"libng_gl4es.so", "libgl4es.so"}
+                : new String[]{renderLibrary};
+
+        // Prefer an external plugin over the bundled copy (allows a dedicated
+        // GL4ES/MobileGlues/LTW plugin to override the built-in renderer).
         boolean loaded = false;
-        // Prefer external plugin when present (allows dedicated MobileGlues/LTW plugin to override built-in).
-        if (pluginLib != null) {
+        for (String lib : libCandidates) {
+            String pluginLib = Tools.getCachedRendererPluginLib(lib);
+            if (pluginLib == null) continue;
             Log.i("RENDER_LIBRARY", "Trying external renderer plugin: " + pluginLib);
-            loaded = dlopen(pluginLib);
+            if (dlopen(pluginLib)) {
+                loaded = true;
+                renderLibrary = lib; // SDL/LWJGL need the name we really opened
+                break;
+            }
         }
         if (!loaded) {
-            loaded = dlopen(renderLibrary) || dlopen(findInLdLibPath(renderLibrary));
+            for (String lib : libCandidates) {
+                if (dlopen(lib) || dlopen(findInLdLibPath(lib))) {
+                    loaded = true;
+                    renderLibrary = lib;
+                    break;
+                }
+            }
         }
         if (!loaded) {
             Log.e("RENDER_LIBRARY","Failed to load renderer " + renderLibrary + ". Falling back to SFPEW/MobileGlues");

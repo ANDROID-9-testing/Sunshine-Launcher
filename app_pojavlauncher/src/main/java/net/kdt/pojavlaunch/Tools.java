@@ -1865,6 +1865,7 @@ public final class Tools {
     /** Every native library a renderer can be supplied by, built-in or as a plugin. */
     private static final String[] RENDERER_PLUGIN_LIBS = {
             "libng_gl4es.so",    // OpenGL 2 (NG-GL4ES / Krypton Wrapper)
+            "libgl4es.so",       // OpenGL 2 (classic GL4ES - same renderer, other name)
             "libmobileglues.so", // OpenGL (MobileGlues)
             "libltw.so",         // OpenGL 3 (LTW)
             "libOSMesa.so",      // Vulkan (Zink)
@@ -1971,9 +1972,11 @@ public final class Tools {
         // LTW is an optional proprietary dependency
         boolean appHasLtw = hasRendererLib(context, "libltw.so");
         boolean appHasMobileGlues = hasRendererLib(context, "libmobileglues.so");
-        // NG-GL4ES is only bundled for arm64-v8a, so every other ABI has to be able
-        // to resolve it through a plugin (installed app or the drop-in folder).
-        boolean appHasKw = hasRendererLib(context, "libng_gl4es.so");
+        // NG-GL4ES is only bundled for arm64-v8a, and classic GL4ES plugins ship
+        // under the different name libgl4es.so. Accept either so a plugin is found
+        // no matter which of the two GL4ES builds it provides.
+        boolean appHasKw = hasRendererLib(context, "libng_gl4es.so")
+                || hasRendererLib(context, "libgl4es.so");
         List<String> rendererIds = new ArrayList<>(defaultRenderers.length);
         List<String> rendererNames = new ArrayList<>(defaultRendererNames.length);
         for(int i = 0; i < defaultRenderers.length; i++) {
