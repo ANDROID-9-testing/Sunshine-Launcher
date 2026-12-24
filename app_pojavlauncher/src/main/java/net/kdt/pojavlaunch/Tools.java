@@ -1878,7 +1878,12 @@ public final class Tools {
      * can actually reach it.
      */
     public static File getRendererPluginDir() {
-        return new File(DIR_GAME_HOME, "renderer-plugins");
+        File dir = DIR_GAME_HOME == null ? null : new File(DIR_GAME_HOME, "renderer-plugins");
+        // Make the folder exist so it is discoverable in a file manager.
+        if (dir != null && !dir.exists()) {
+            try { dir.mkdirs(); } catch (Throwable ignored) {}
+        }
+        return dir;
     }
 
     /**
@@ -1893,11 +1898,14 @@ public final class Tools {
         //    linger as a stale hit.
         String dropInDir = null;
         try {
-            dropInDir = getRendererPluginDir().getAbsolutePath();
-            File dropIn = new File(getRendererPluginDir(), libName);
-            if (dropIn.exists()) {
-                sRendererPluginLibs.put(libName, dropIn.getAbsolutePath());
-                return dropIn.getAbsolutePath();
+            File pluginDir = getRendererPluginDir();
+            if (pluginDir != null) {
+                dropInDir = pluginDir.getAbsolutePath();
+                File dropIn = new File(pluginDir, libName);
+                if (dropIn.exists()) {
+                    sRendererPluginLibs.put(libName, dropIn.getAbsolutePath());
+                    return dropIn.getAbsolutePath();
+                }
             }
         } catch (Throwable ignored) {}
 
