@@ -589,17 +589,35 @@ public class JREUtils {
                 : new String[]{renderLibrary};
 
         // Which copy to load: "builtin" ignores plugins, "plugin" prefers them, and
-        // null (auto) prefers a plugin and falls back to the bundled copy.
+        // null (auto) prefers a plugin and falls back to the built-in copy. The
+        // source may name one exact library - "plugin:libgl4es.so" - when several
+        // plugins serve the same renderer.
         String rendererSource = Tools.LOCAL_RENDERER_SOURCE;
+        String forcedPluginLib = null;
+        if (rendererSource != null && rendererSource.startsWith("plugin:")) {
+            forcedPluginLib = rendererSource.substring("plugin:".length());
+            rendererSource = "plugin";
+            // Ignore a library that is not a candidate for this renderer: a stored
+            // suffix can land on a different renderer after the Vulkan->Kopper
+            // migration, and forcing it would load the wrong library.
+            boolean known = false;
+            for (String c : libCandidates) if (c.equals(forcedPluginLib)) { known = true; break; }
+            if (!known) forcedPluginLib = null;
+        }
         Log.i("RENDER_LIBRARY", "Renderer " + renderLibrary + " source="
-                + (rendererSource == null ? "auto" : rendererSource)
+                + (Tools.LOCAL_RENDERER_SOURCE == null ? "auto" : Tools.LOCAL_RENDERER_SOURCE)
                 + " (candidates=" + java.util.Arrays.toString(libCandidates) + ")");
 
         boolean loaded = false;
         if (!"builtin".equals(rendererSource)) {
             // Prefer an external plugin over the bundled copy (allows a dedicated
-            // GL4ES/MobileGlues/LTW plugin to override the built-in renderer).
-            for (String lib : libCandidates) {
+            // GL4ES/MobileGlues/LTW plugin to override the built-in renderer). When
+            // the profile pinned one library only that one is tried - otherwise the
+            // first candidate wins and a libgl4es.so choice would silently load the
+            // libng_gl4es.so plugin instead.
+            String[] pluginCandidates = forcedPluginLib != null
+                    ? new String[]{forcedPluginLib} : libCandidates;
+            for (String lib : pluginCandidates) {
                 String pluginLib = Tools.getCachedRendererPluginLib(lib);
                 if (pluginLib == null) continue;
                 Log.i("RENDER_LIBRARY", "Trying external renderer plugin: " + pluginLib);

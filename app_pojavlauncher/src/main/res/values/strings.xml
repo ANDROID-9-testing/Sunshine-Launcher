@@ -73,6 +73,7 @@
     <string name="mcl_setting_renderer_ltw">LTW (OpenGL ES 3) - 1.17+ only</string>
     <string name="renderer_source_builtin">built-in</string>
     <string name="renderer_source_plugin">plugin</string>
+    <string name="renderer_source_dropin">drop-in folder</string>
     <string name="mcl_setting_veroption_release">Release</string>
     <string name="mcl_setting_veroption_snapshot">Snapshot</string>
     <string name="mcl_setting_veroption_oldalpha">Old-alpha</string>

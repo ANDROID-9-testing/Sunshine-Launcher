@@ -208,14 +208,30 @@ public class ProfileEditorFragment extends Fragment implements CropperUtils.Crop
         int rendererIndex = mDefaultRenderer.getAdapter().getCount() - 1;
         if(mTempProfile.pojavRendererName != null) {
             int nindex = mRenderNames.indexOf(mTempProfile.pojavRendererName);
-            // Legacy profiles stored a bare id from before "#builtin"/"#plugin"
-            // suffixes existed - match on the base id so the choice is not lost.
+            // Legacy profiles stored a bare id, or a plain "#plugin" suffix from
+            // before ids named the exact library. Fall back to the base id while
+            // preferring the same source kind, so a plugin choice does not silently
+            // turn into the built-in copy (or the other way round).
             if(nindex == -1) {
                 String base = Tools.renderBaseId(mTempProfile.pojavRendererName);
-                for (int i = 0; i < mRenderNames.size(); i++) {
-                    if (base != null && base.equals(Tools.renderBaseId(mRenderNames.get(i)))) {
+                String storedSource = Tools.rendererSourceOf(mTempProfile.pojavRendererName);
+                if(base != null && storedSource != null) {
+                    boolean wantPlugin = storedSource.startsWith("plugin");
+                    for (int i = 0; i < mRenderNames.size(); i++) {
+                        String rowId = mRenderNames.get(i);
+                        String rowSource = Tools.rendererSourceOf(rowId);
+                        if (!base.equals(Tools.renderBaseId(rowId))) continue;
+                        if (rowSource == null || rowSource.startsWith("plugin") != wantPlugin) continue;
                         nindex = i;
                         break;
+                    }
+                }
+                if(nindex == -1) {
+                    for (int i = 0; i < mRenderNames.size(); i++) {
+                        if (base != null && base.equals(Tools.renderBaseId(mRenderNames.get(i)))) {
+                            nindex = i;
+                            break;
+                        }
                     }
                 }
             }

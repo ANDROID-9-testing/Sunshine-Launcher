@@ -1867,6 +1867,8 @@ public final class Tools {
 
     /** Return the renderers that are compatible with this device */
     private static final java.util.Map<String, String> sRendererPluginLibs = new java.util.HashMap<>();
+    /** libName -> package that ships it, or "" for a file in the drop-in folder. */
+    private static final java.util.Map<String, String> sRendererPluginProviders = new java.util.HashMap<>();
 
     /** Every native library a renderer can be supplied by, built-in or as a plugin. */
     private static final String[] RENDERER_PLUGIN_LIBS = {
@@ -1911,6 +1913,7 @@ public final class Tools {
                 File dropIn = new File(pluginDir, libName);
                 if (dropIn.exists()) {
                     sRendererPluginLibs.put(libName, dropIn.getAbsolutePath());
+                    sRendererPluginProviders.put(libName, "");
                     return dropIn.getAbsolutePath();
                 }
             }
@@ -1920,13 +1923,16 @@ public final class Tools {
         // Forget a cached drop-in path whose file has since been removed.
         if (cached != null && dropInDir != null && cached.startsWith(dropInDir)) {
             sRendererPluginLibs.remove(libName);
+            sRendererPluginProviders.remove(libName);
             cached = null;
         }
         if (cached != null) return cached.isEmpty() ? null : cached;
 
         // 2) An installed app that ships the library.
         String found = "";
+        String foundOwner = "";
         String foundPreferred = "";
+        String preferredOwner = "";
         String ownPackage = null;
         try { ownPackage = context.getPackageName(); } catch (Throwable ignored) {}
         try {
@@ -1941,18 +1947,23 @@ public final class Tools {
                 File f = new File(info.nativeLibraryDir, libName);
                 if (!f.exists()) continue;
                 found = f.getAbsolutePath();
+                foundOwner = info.packageName == null ? "" : info.packageName;
                 String pkg = info.packageName == null ? "" : info.packageName.toLowerCase(java.util.Locale.ROOT);
                 // Prefer known/obvious renderer plugin packages, but accept any app providing the lib.
                 if (pkg.contains("renderer") || pkg.contains("plugin") || pkg.contains("mobileglues")
                         || pkg.contains("ltw") || pkg.contains("gl4es") || pkg.contains("krypton")
                         || pkg.contains("mesa") || pkg.contains("vulkan") || pkg.contains("turnip") || pkg.contains("zink")) {
                     foundPreferred = f.getAbsolutePath();
+                    preferredOwner = foundOwner;
                     break;
                 }
             }
         } catch (Throwable ignored) {}
         String result = !foundPreferred.isEmpty() ? foundPreferred : found;
+        String owner = !foundPreferred.isEmpty() ? preferredOwner : foundOwner;
         sRendererPluginLibs.put(libName, result);
+        if (result.isEmpty()) sRendererPluginProviders.remove(libName);
+        else sRendererPluginProviders.put(libName, owner);
         return result.isEmpty() ? null : result;
     }
 
@@ -1998,10 +2009,14 @@ public final class Tools {
             String rendererId = defaultRenderers[i];
             String[] candidates = rendererLibCandidates(rendererId);
             String builtinLib = null;
-            String pluginLib = null;
+            // A renderer can be served by several libraries from different providers:
+            // opengles2 ships as libng_gl4es.so (Krypton Wrapper app) and libgl4es.so
+            // (GL4ES app). Collect every hit - stopping at the first one hid every
+            // plugin using the other name, so a libgl4es.so plugin never got a row.
+            java.util.List<String> pluginLibs = new java.util.ArrayList<>();
             for (String candidate : candidates) {
                 if (builtinLib == null && new File(NATIVE_LIB_DIR, candidate).exists()) builtinLib = candidate;
-                if (pluginLib == null && findRendererPluginLib(context, candidate) != null) pluginLib = candidate;
+                if (findRendererPluginLib(context, candidate) != null) pluginLibs.add(candidate);
             }
             if(rendererId.contains("vulkan") && !deviceHasVulkan) continue;
             if(rendererId.contains("vulkan_zink") && !deviceHasOSMesaZinkBinary) continue;
@@ -2010,28 +2025,25 @@ public final class Tools {
             if(rendererId.contains("opengles2") && (!deviceHasOpenGLES3 || !appHasKw)) continue;
             // Same gap as the checks above: Kopper needs libglxshim.so, and without it
             // the renderer only fails at launch and silently falls back.
-            if(rendererId.contains("desktopgl_zink_kopper") && builtinLib == null && pluginLib == null) continue;
+            if(rendererId.contains("desktopgl_zink_kopper") && builtinLib == null && pluginLibs.isEmpty()) continue;
 
             String label = defaultRendererNames[i];
-            if(candidates.length == 0) {
+            if(candidates.length == 0 || (builtinLib == null && pluginLibs.isEmpty())) {
                 rendererIds.add(rendererId);
                 rendererNames.add(label);
-            } else if(builtinLib != null && pluginLib != null) {
-                // Both copies exist: list them separately so it is visible - and
-                // selectable - which one is actually going to be loaded.
-                rendererIds.add(rendererId + "#builtin");
-                rendererNames.add(label + " \u2014 " + builtinLabel);
-                rendererIds.add(rendererId + "#plugin");
-                rendererNames.add(label + " \u2014 " + pluginLabel);
-            } else if(pluginLib != null) {
-                rendererIds.add(rendererId + "#plugin");
-                rendererNames.add(label + " \u2014 " + pluginLabel);
-            } else if(builtinLib != null) {
-                rendererIds.add(rendererId + "#builtin");
-                rendererNames.add(label + " \u2014 " + builtinLabel);
             } else {
-                rendererIds.add(rendererId);
-                rendererNames.add(label);
+                // One row per copy that actually exists, so it is visible - and
+                // selectable - which library will be loaded. Plugin rows name the
+                // app or drop-in folder they come from instead of a raw .so name.
+                if(builtinLib != null) {
+                    rendererIds.add(rendererId + "#builtin");
+                    rendererNames.add(label + " \u2014 " + builtinLabel);
+                }
+                for (String pluginLib : pluginLibs) {
+                    rendererIds.add(rendererId + "#plugin:" + pluginLib);
+                    rendererNames.add(label + " \u2014 " + pluginLabel
+                            + " (" + getPluginProviderLabel(context, pluginLib) + ")");
+                }
             }
         }
         sCompatibleRenderers = new RenderersList(rendererIds,
@@ -2073,6 +2085,32 @@ public final class Tools {
         return i < 0 ? null : rendererId.substring(i + 1);
     }
 
+    /**
+     * Where a plugin library comes from, in words: the label of the app that ships
+     * it, the drop-in folder for a user-copied file, or the library name as a last
+     * resort. Lets the renderer list say "GL4ES Renderer" instead of a .so name.
+     */
+    private static String getPluginProviderLabel(Context context, String libName) {
+        String provider;
+        synchronized (Tools.class) {
+            provider = sRendererPluginProviders.get(libName);
+        }
+        if (provider != null && provider.isEmpty()) {
+            try {
+                return context.getString(R.string.renderer_source_dropin);
+            } catch (Throwable ignored) {}
+        }
+        if (provider != null && !provider.isEmpty()) {
+            try {
+                PackageManager pm = context.getPackageManager();
+                CharSequence appLabel = pm.getApplicationLabel(pm.getApplicationInfo(provider, 0));
+                if (appLabel != null && appLabel.length() > 0) return appLabel.toString();
+            } catch (Throwable ignored) {}
+            return provider;
+        }
+        return libName;
+    }
+
     /** Checks if the renderer Id is compatible with the current device */
     public static boolean checkRendererCompatible(Context context, String rendererName) {
         String wanted = renderBaseId(rendererName);
@@ -2087,6 +2125,7 @@ public final class Tools {
         sCompatibleRenderers = null;
         synchronized (Tools.class) {
             sRendererPluginLibs.clear();
+            sRendererPluginProviders.clear();
         }
         System.gc();
     }
