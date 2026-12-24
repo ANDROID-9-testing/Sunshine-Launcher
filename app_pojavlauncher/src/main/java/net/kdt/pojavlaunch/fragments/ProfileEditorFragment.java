@@ -182,7 +182,12 @@ public class ProfileEditorFragment extends Fragment implements CropperUtils.Crop
         }
         // TODO: Remove this jank when it's not relevant anymore
         // Shitty hack to make OSMZink smoothly transition into kopper
-        if ("vulkan_zink".equals(mTempProfile.pojavRendererName)) mTempProfile.pojavRendererName = "opengles3_desktopgl_zink_kopper";
+        // Compare on the base id: the stored value may carry a source suffix.
+        if ("vulkan_zink".equals(Tools.renderBaseId(mTempProfile.pojavRendererName))) {
+            String rendererSource = Tools.rendererSourceOf(mTempProfile.pojavRendererName);
+            mTempProfile.pojavRendererName = "opengles3_desktopgl_zink_kopper"
+                    + (rendererSource == null ? "" : "#" + rendererSource);
+        }
         mProfileIcon.setImageDrawable(
                 ProfileIconCache.fetchIcon(getResources(), mProfileKey, mTempProfile.icon)
         );
@@ -203,6 +208,17 @@ public class ProfileEditorFragment extends Fragment implements CropperUtils.Crop
         int rendererIndex = mDefaultRenderer.getAdapter().getCount() - 1;
         if(mTempProfile.pojavRendererName != null) {
             int nindex = mRenderNames.indexOf(mTempProfile.pojavRendererName);
+            // Legacy profiles stored a bare id from before "#builtin"/"#plugin"
+            // suffixes existed - match on the base id so the choice is not lost.
+            if(nindex == -1) {
+                String base = Tools.renderBaseId(mTempProfile.pojavRendererName);
+                for (int i = 0; i < mRenderNames.size(); i++) {
+                    if (base != null && base.equals(Tools.renderBaseId(mRenderNames.get(i)))) {
+                        nindex = i;
+                        break;
+                    }
+                }
+            }
             if(nindex != -1) rendererIndex = nindex;
         }
         mDefaultRenderer.setSelection(rendererIndex);

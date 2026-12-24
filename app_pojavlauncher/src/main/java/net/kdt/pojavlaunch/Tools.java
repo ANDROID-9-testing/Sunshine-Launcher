@@ -125,6 +125,12 @@ public final class Tools {
     public static File DIR_CACHE;
     public static String MULTIRT_HOME;
     public static String LOCAL_RENDERER = null;
+    /**
+     * Which copy of the renderer library to load for LOCAL_RENDERER: "builtin",
+     * "plugin", or null to prefer a plugin and fall back to the built-in copy.
+     * Derived from the "#builtin"/"#plugin" suffix stored on the profile.
+     */
+    public static String LOCAL_RENDERER_SOURCE = null;
     public static int DEVICE_ARCHITECTURE;
     public static final String LAUNCHERPROFILES_RTPREFIX = "amethyst://";
 
@@ -1979,15 +1985,47 @@ public final class Tools {
                 || hasRendererLib(context, "libgl4es.so");
         List<String> rendererIds = new ArrayList<>(defaultRenderers.length);
         List<String> rendererNames = new ArrayList<>(defaultRendererNames.length);
+        String builtinLabel = context.getString(R.string.renderer_source_builtin);
+        String pluginLabel = context.getString(R.string.renderer_source_plugin);
         for(int i = 0; i < defaultRenderers.length; i++) {
             String rendererId = defaultRenderers[i];
+            String[] candidates = rendererLibCandidates(rendererId);
+            String builtinLib = null;
+            String pluginLib = null;
+            for (String candidate : candidates) {
+                if (builtinLib == null && new File(NATIVE_LIB_DIR, candidate).exists()) builtinLib = candidate;
+                if (pluginLib == null && findRendererPluginLib(context, candidate) != null) pluginLib = candidate;
+            }
             if(rendererId.contains("vulkan") && !deviceHasVulkan) continue;
             if(rendererId.contains("vulkan_zink") && !deviceHasOSMesaZinkBinary) continue;
             if(rendererId.contains("ltw") && (!deviceHasOpenGLES3 || !appHasLtw)) continue;
             if(rendererId.contains("mobileglues") && !appHasMobileGlues) continue;
             if(rendererId.contains("opengles2") && (!deviceHasOpenGLES3 || !appHasKw)) continue;
-            rendererIds.add(rendererId);
-            rendererNames.add(defaultRendererNames[i]);
+            // Same gap as the checks above: Kopper needs libglxshim.so, and without it
+            // the renderer only fails at launch and silently falls back.
+            if(rendererId.contains("desktopgl_zink_kopper") && builtinLib == null && pluginLib == null) continue;
+
+            String label = defaultRendererNames[i];
+            if(candidates.length == 0) {
+                rendererIds.add(rendererId);
+                rendererNames.add(label);
+            } else if(builtinLib != null && pluginLib != null) {
+                // Both copies exist: list them separately so it is visible - and
+                // selectable - which one is actually going to be loaded.
+                rendererIds.add(rendererId + "#builtin");
+                rendererNames.add(label + " \u2014 " + builtinLabel + " (" + builtinLib + ")");
+                rendererIds.add(rendererId + "#plugin");
+                rendererNames.add(label + " \u2014 " + pluginLabel + " (" + pluginLib + ")");
+            } else if(pluginLib != null) {
+                rendererIds.add(rendererId + "#plugin");
+                rendererNames.add(label + " \u2014 " + pluginLabel + " (" + pluginLib + ")");
+            } else if(builtinLib != null) {
+                rendererIds.add(rendererId + "#builtin");
+                rendererNames.add(label + " \u2014 " + builtinLabel + " (" + builtinLib + ")");
+            } else {
+                rendererIds.add(rendererId);
+                rendererNames.add(label);
+            }
         }
         sCompatibleRenderers = new RenderersList(rendererIds,
                 rendererNames.toArray(new String[0]));
@@ -1995,9 +2033,46 @@ public final class Tools {
         return sCompatibleRenderers;
     }
 
+    /** Library names a renderer can be served by, most preferred first. */
+    private static String[] rendererLibCandidates(String rendererId) {
+        switch (rendererId) {
+            case "opengles2":
+            case "opengles2_5":
+            case "opengles3":
+                // Krypton Wrapper is libng_gl4es.so, classic GL4ES is libgl4es.so.
+                return new String[]{"libng_gl4es.so", "libgl4es.so"};
+            case "vulkan_zink": return new String[]{"libOSMesa.so"};
+            case "opengles_mobileglues": return new String[]{"libmobileglues.so"};
+            case "opengles3_desktopgl_zink_kopper": return new String[]{"libglxshim.so"};
+            case "opengles3_ltw": return new String[]{"libltw.so"};
+            default: return new String[0];
+        }
+    }
+
+    /**
+     * Renderer ids may carry a "#builtin"/"#plugin" source suffix. Returns the bare
+     * id so compatibility checks and env setup keep working against plain ids.
+     */
+    public static String renderBaseId(String rendererId) {
+        if (rendererId == null) return null;
+        int i = rendererId.indexOf('#');
+        return i < 0 ? rendererId : rendererId.substring(0, i);
+    }
+
+    /** Returns the "#builtin"/"#plugin" source suffix of a renderer id, or null. */
+    public static String rendererSourceOf(String rendererId) {
+        if (rendererId == null) return null;
+        int i = rendererId.indexOf('#');
+        return i < 0 ? null : rendererId.substring(i + 1);
+    }
+
     /** Checks if the renderer Id is compatible with the current device */
     public static boolean checkRendererCompatible(Context context, String rendererName) {
-         return getCompatibleRenderers(context).rendererIds.contains(rendererName);
+        String wanted = renderBaseId(rendererName);
+        for (String id : getCompatibleRenderers(context).rendererIds) {
+            if (renderBaseId(id).equals(wanted)) return true;
+        }
+        return false;
     }
 
     /** Releases the cache of compatible renderers. */

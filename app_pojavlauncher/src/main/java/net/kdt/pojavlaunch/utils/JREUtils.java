@@ -587,18 +587,29 @@ public class JREUtils {
                 ? new String[]{"libng_gl4es.so", "libgl4es.so"}
                 : new String[]{renderLibrary};
 
-        // Prefer an external plugin over the bundled copy (allows a dedicated
-        // GL4ES/MobileGlues/LTW plugin to override the built-in renderer).
+        // Which copy to load: "builtin" ignores plugins, "plugin" prefers them, and
+        // null (auto) prefers a plugin and falls back to the bundled copy.
+        String rendererSource = Tools.LOCAL_RENDERER_SOURCE;
+        Log.i("RENDER_LIBRARY", "Renderer " + renderLibrary + " source="
+                + (rendererSource == null ? "auto" : rendererSource)
+                + " (candidates=" + java.util.Arrays.toString(libCandidates) + ")");
+
         boolean loaded = false;
-        for (String lib : libCandidates) {
-            String pluginLib = Tools.getCachedRendererPluginLib(lib);
-            if (pluginLib == null) continue;
-            Log.i("RENDER_LIBRARY", "Trying external renderer plugin: " + pluginLib);
-            if (dlopen(pluginLib)) {
-                loaded = true;
-                renderLibrary = lib; // SDL/LWJGL need the name we really opened
-                break;
+        if (!"builtin".equals(rendererSource)) {
+            // Prefer an external plugin over the bundled copy (allows a dedicated
+            // GL4ES/MobileGlues/LTW plugin to override the built-in renderer).
+            for (String lib : libCandidates) {
+                String pluginLib = Tools.getCachedRendererPluginLib(lib);
+                if (pluginLib == null) continue;
+                Log.i("RENDER_LIBRARY", "Trying external renderer plugin: " + pluginLib);
+                if (dlopen(pluginLib)) {
+                    loaded = true;
+                    renderLibrary = lib; // SDL/LWJGL need the name we really opened
+                    break;
+                }
             }
+        } else {
+            Log.i("RENDER_LIBRARY", "Built-in source selected, skipping renderer plugins");
         }
         if (!loaded) {
             for (String lib : libCandidates) {
@@ -608,10 +619,12 @@ public class JREUtils {
                     break;
                 }
             }
+            if (loaded) Log.i("RENDER_LIBRARY", "Loaded built-in renderer library: " + renderLibrary);
         }
         if (!loaded) {
             Log.e("RENDER_LIBRARY","Failed to load renderer " + renderLibrary + ". Falling back to SFPEW/MobileGlues");
             LOCAL_RENDERER = "opengles_mobileglues";
+            LOCAL_RENDERER_SOURCE = null; // fallback tries bundled then plugin
             renderLibrary = "libmobileglues.so";
             loaded = dlopen(NATIVE_LIB_DIR + "/libmobileglues.so");
             if (!loaded) {

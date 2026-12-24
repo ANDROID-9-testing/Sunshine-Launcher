@@ -236,10 +236,14 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
 
             if(minecraftProfile.pojavRendererName != null) {
                 Log.i("RdrDebug","__P_renderer="+minecraftProfile.pojavRendererName);
-                Tools.LOCAL_RENDERER = minecraftProfile.pojavRendererName;
+                // The stored id may carry a "#builtin"/"#plugin" source suffix. Keep
+                // LOCAL_RENDERER as the bare id so the env setup's equals() checks and
+                // the Vulkan->Kopper hack below keep matching.
+                Tools.LOCAL_RENDERER = Tools.renderBaseId(minecraftProfile.pojavRendererName);
+                Tools.LOCAL_RENDERER_SOURCE = Tools.rendererSourceOf(minecraftProfile.pojavRendererName);
                 // TODO: Remove this jank when it's not relevant anymore
                 // Shitty hack to make OSMZink smoothly transition into kopper
-                if (minecraftProfile.pojavRendererName.equals("vulkan_zink")) Tools.LOCAL_RENDERER = "opengles3_desktopgl_zink_kopper";
+                if (Tools.LOCAL_RENDERER.equals("vulkan_zink")) Tools.LOCAL_RENDERER = "opengles3_desktopgl_zink_kopper";
             }
 
             setTitle("Minecraft " + minecraftProfile.lastVersionId);
@@ -485,7 +489,8 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             Tools.RenderersList renderersList = Tools.getCompatibleRenderers(this);
             String firstCompatibleRenderer = renderersList.rendererIds.get(0);
             Log.i("runCraft","Missing renderer "+Tools.LOCAL_RENDERER+ " will be replaced with "+firstCompatibleRenderer);
-            Tools.LOCAL_RENDERER = firstCompatibleRenderer;
+            Tools.LOCAL_RENDERER = Tools.renderBaseId(firstCompatibleRenderer);
+            Tools.LOCAL_RENDERER_SOURCE = Tools.rendererSourceOf(firstCompatibleRenderer);
         }
 
         // MCL-3732 Mitigation
