@@ -479,11 +479,13 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
         // This only happens if an old renderer that was selected is removed. Uses renderer_values
         // as the list of priority to use, highest to lowest.
         if(!Tools.checkRendererCompatible(this, Tools.LOCAL_RENDERER)) {
+            // Clear first, then rebuild. Releasing afterwards would wipe the plugin
+            // cache that loadGraphicsLibrary() reads when the game actually starts.
+            Tools.releaseRenderersCache();
             Tools.RenderersList renderersList = Tools.getCompatibleRenderers(this);
             String firstCompatibleRenderer = renderersList.rendererIds.get(0);
             Log.i("runCraft","Missing renderer "+Tools.LOCAL_RENDERER+ " will be replaced with "+firstCompatibleRenderer);
             Tools.LOCAL_RENDERER = firstCompatibleRenderer;
-            Tools.releaseRenderersCache();
         }
 
         // MCL-3732 Mitigation

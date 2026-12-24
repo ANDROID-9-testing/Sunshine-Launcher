@@ -1862,9 +1862,54 @@ public final class Tools {
     /** Return the renderers that are compatible with this device */
     private static final java.util.Map<String, String> sRendererPluginLibs = new java.util.HashMap<>();
 
+    /** Every native library a renderer can be supplied by, built-in or as a plugin. */
+    private static final String[] RENDERER_PLUGIN_LIBS = {
+            "libng_gl4es.so",    // OpenGL 2 (NG-GL4ES / Krypton Wrapper)
+            "libmobileglues.so", // OpenGL (MobileGlues)
+            "libltw.so",         // OpenGL 3 (LTW)
+            "libOSMesa.so",      // Vulkan (Zink)
+            "libglxshim.so"      // Desktop GL (Kopper Zink)
+    };
+
+    /**
+     * User-supplied renderer plugins. Drop a library here (for example
+     * libng_gl4es.so) and it is picked up on the next renderer scan, without
+     * reinstalling the launcher. It lives under the game home so a file manager
+     * can actually reach it.
+     */
+    public static File getRendererPluginDir() {
+        return new File(DIR_GAME_HOME, "renderer-plugins");
+    }
+
+    /**
+     * Resolve an externally supplied renderer library.
+     * Priority: user drop-in dir, then an installed app providing the library.
+     * The copy bundled with the launcher itself is intentionally never returned;
+     * callers check NATIVE_LIB_DIR for that.
+     */
     public static synchronized String findRendererPluginLib(Context context, String libName) {
+        // 1) User drop-in dir. Always re-checked instead of served from cache, so a
+        //    freshly copied plugin appears immediately and a deleted one does not
+        //    linger as a stale hit.
+        String dropInDir = null;
+        try {
+            dropInDir = getRendererPluginDir().getAbsolutePath();
+            File dropIn = new File(getRendererPluginDir(), libName);
+            if (dropIn.exists()) {
+                sRendererPluginLibs.put(libName, dropIn.getAbsolutePath());
+                return dropIn.getAbsolutePath();
+            }
+        } catch (Throwable ignored) {}
+
         String cached = sRendererPluginLibs.get(libName);
+        // Forget a cached drop-in path whose file has since been removed.
+        if (cached != null && dropInDir != null && cached.startsWith(dropInDir)) {
+            sRendererPluginLibs.remove(libName);
+            cached = null;
+        }
         if (cached != null) return cached.isEmpty() ? null : cached;
+
+        // 2) An installed app that ships the library.
         String found = "";
         String foundPreferred = "";
         try {
@@ -1876,7 +1921,8 @@ public final class Tools {
                 found = f.getAbsolutePath();
                 String pkg = info.packageName == null ? "" : info.packageName.toLowerCase(java.util.Locale.ROOT);
                 // Prefer known/obvious renderer plugin packages, but accept any app providing the lib.
-                if (pkg.contains("renderer") || pkg.contains("mobileglues") || pkg.contains("ltw") || pkg.contains("plugin")
+                if (pkg.contains("renderer") || pkg.contains("plugin") || pkg.contains("mobileglues")
+                        || pkg.contains("ltw") || pkg.contains("gl4es") || pkg.contains("krypton")
                         || pkg.contains("mesa") || pkg.contains("vulkan") || pkg.contains("turnip") || pkg.contains("zink")) {
                     foundPreferred = f.getAbsolutePath();
                     break;
@@ -1886,6 +1932,14 @@ public final class Tools {
         String result = !foundPreferred.isEmpty() ? foundPreferred : found;
         sRendererPluginLibs.put(libName, result);
         return result.isEmpty() ? null : result;
+    }
+
+    /** True if the library ships with the launcher or is supplied by a plugin. */
+    public static boolean hasRendererLib(Context context, String libName) {
+        try {
+            if (new File(NATIVE_LIB_DIR, libName).exists()) return true;
+        } catch (Throwable ignored) {}
+        return findRendererPluginLib(context, libName) != null;
     }
 
     public static synchronized String getCachedRendererPluginLib(String libName) {
@@ -1899,15 +1953,19 @@ public final class Tools {
         String[] defaultRenderers = resources.getStringArray(R.array.renderer_values);
         String[] defaultRendererNames = resources.getStringArray(R.array.renderer);
         boolean deviceHasVulkan = checkVulkanSupport(context.getPackageManager());
+        // Resolve every renderer library up front. This decides which entries get
+        // offered AND warms the plugin cache that loadGraphicsLibrary() reads at
+        // launch time - that method has no Context, so the cache is its only source.
+        for (String lib : RENDERER_PLUGIN_LIBS) findRendererPluginLib(context, lib);
         // Zink is now also optional because it sucks
-        boolean deviceHasOSMesaZinkBinary = new File(Tools.NATIVE_LIB_DIR, "libOSMesa.so").exists();
+        boolean deviceHasOSMesaZinkBinary = hasRendererLib(context, "libOSMesa.so");
         boolean deviceHasOpenGLES3 = JREUtils.getDetectedVersion() >= 3;
         // LTW is an optional proprietary dependency
-        boolean appHasLtw = new File(Tools.NATIVE_LIB_DIR, "libltw.so").exists()
-                || findRendererPluginLib(context, "libltw.so") != null;
-        boolean appHasMobileGlues = new File(Tools.NATIVE_LIB_DIR, "libmobileglues.so").exists()
-                || findRendererPluginLib(context, "libmobileglues.so") != null;
-        boolean appHasKw = new File(Tools.NATIVE_LIB_DIR, "libng_gl4es.so").exists();
+        boolean appHasLtw = hasRendererLib(context, "libltw.so");
+        boolean appHasMobileGlues = hasRendererLib(context, "libmobileglues.so");
+        // NG-GL4ES is only bundled for arm64-v8a, so every other ABI has to be able
+        // to resolve it through a plugin (installed app or the drop-in folder).
+        boolean appHasKw = hasRendererLib(context, "libng_gl4es.so");
         List<String> rendererIds = new ArrayList<>(defaultRenderers.length);
         List<String> rendererNames = new ArrayList<>(defaultRendererNames.length);
         for(int i = 0; i < defaultRenderers.length; i++) {
