@@ -1927,10 +1927,17 @@ public final class Tools {
         // 2) An installed app that ships the library.
         String found = "";
         String foundPreferred = "";
+        String ownPackage = null;
+        try { ownPackage = context.getPackageName(); } catch (Throwable ignored) {}
         try {
             PackageManager pm = context.getPackageManager();
             for (android.content.pm.ApplicationInfo info : pm.getInstalledApplications(PackageManager.GET_META_DATA)) {
                 if (info == null || info.nativeLibraryDir == null) continue;
+                // Never treat the launcher's own bundled copy as a plugin. Doing so
+                // reports every built-in renderer as externally provided, shows a
+                // plugin row the user never installed, and short-circuits the search
+                // before a real plugin shipped under a different name is reached.
+                if (ownPackage != null && ownPackage.equals(info.packageName)) continue;
                 File f = new File(info.nativeLibraryDir, libName);
                 if (!f.exists()) continue;
                 found = f.getAbsolutePath();
@@ -2013,15 +2020,15 @@ public final class Tools {
                 // Both copies exist: list them separately so it is visible - and
                 // selectable - which one is actually going to be loaded.
                 rendererIds.add(rendererId + "#builtin");
-                rendererNames.add(label + " \u2014 " + builtinLabel + " (" + builtinLib + ")");
+                rendererNames.add(label + " \u2014 " + builtinLabel);
                 rendererIds.add(rendererId + "#plugin");
-                rendererNames.add(label + " \u2014 " + pluginLabel + " (" + pluginLib + ")");
+                rendererNames.add(label + " \u2014 " + pluginLabel);
             } else if(pluginLib != null) {
                 rendererIds.add(rendererId + "#plugin");
-                rendererNames.add(label + " \u2014 " + pluginLabel + " (" + pluginLib + ")");
+                rendererNames.add(label + " \u2014 " + pluginLabel);
             } else if(builtinLib != null) {
                 rendererIds.add(rendererId + "#builtin");
-                rendererNames.add(label + " \u2014 " + builtinLabel + " (" + builtinLib + ")");
+                rendererNames.add(label + " \u2014 " + builtinLabel);
             } else {
                 rendererIds.add(rendererId);
                 rendererNames.add(label);
