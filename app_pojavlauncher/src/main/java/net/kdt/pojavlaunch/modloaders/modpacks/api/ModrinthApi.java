@@ -53,10 +53,13 @@ public class ModrinthApi implements ModpackApi{
         HashMap<String, Object> params = new HashMap<>();
         StringBuilder facetString = new StringBuilder();
         facetString.append("[");
-        facetString.append(String.format("[\"project_type:%s\"]", searchFilters.isModpack ? "modpack" : "mod"));
+        String projectType = searchFilters.effectiveProjectType();
+        facetString.append(String.format("[\"project_type:%s\"]", projectType));
         if(searchFilters.mcVersion != null && !searchFilters.mcVersion.isEmpty())
             facetString.append(String.format(",[\"versions:%s\"]", searchFilters.mcVersion));
-        if(searchFilters.modloader != null && !searchFilters.modloader.isEmpty() && !searchFilters.isModpack)
+        // loader is only meaningful for mods/modpacks
+        if(searchFilters.modloader != null && !searchFilters.modloader.isEmpty()
+                && (SearchFilters.TYPE_MOD.equals(projectType) || SearchFilters.TYPE_MODPACK.equals(projectType)))
             facetString.append(String.format(",[\"categories:%s\"]", searchFilters.modloader));
         facetString.append("]");
         params.put("facets", facetString.toString());

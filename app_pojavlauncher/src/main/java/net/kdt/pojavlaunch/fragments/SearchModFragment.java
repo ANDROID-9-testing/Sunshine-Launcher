@@ -66,6 +66,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         super(R.layout.fragment_mod_search);
         mSearchFilters = new SearchFilters();
         mSearchFilters.isModpack = true;
+        mSearchFilters.projectType = SearchFilters.TYPE_MODPACK;
     }
 
     @Override
@@ -80,6 +81,7 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
         if(args != null) {
             mModeMod = args.getBoolean(ARG_MODE_MOD, false);
             mSearchFilters.isModpack = !mModeMod;
+            mSearchFilters.projectType = mModeMod ? SearchFilters.TYPE_MOD : SearchFilters.TYPE_MODPACK;
             mSearchFilters.mcVersion = args.getString(ARG_MC_VERSION);
             mSearchFilters.modloader = args.getString(ARG_MODLOADER);
         }
@@ -191,13 +193,16 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
             Button mApplyButton = dialog.findViewById(R.id.search_mod_apply_filters);
             Spinner mSourceSpinner = dialog.findViewById(R.id.search_mod_source_spinner);
             Spinner mLoaderSpinner = dialog.findViewById(R.id.search_mod_loader_spinner);
+            Spinner mTypeSpinner = dialog.findViewById(R.id.search_mod_type_spinner);
             View mLoaderLabel = dialog.findViewById(R.id.search_mod_loader_label);
+            View mTypeLabel = dialog.findViewById(R.id.search_mod_type_label);
 
             assert mSelectVersionButton != null;
             assert mSelectedVersion != null;
             assert mApplyButton != null;
             assert mSourceSpinner != null;
             assert mLoaderSpinner != null;
+            assert mTypeSpinner != null;
 
             // Setup the expendable list behavior
             mSelectVersionButton.setOnClickListener(v -> VersionSelectorDialog.open(v.getContext(), true, (id, snapshot)-> mSelectedVersion.setText(id)));
@@ -234,10 +239,27 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                     break;
                 }
             }
+            // Content type (mods tab only): mods / resource packs / shaders.
+            final String[] typeValues = {SearchFilters.TYPE_MOD, SearchFilters.TYPE_RESOURCEPACK, SearchFilters.TYPE_SHADER};
+            String[] typeLabels = {
+                    getString(R.string.search_filter_type_mods),
+                    getString(R.string.search_filter_type_resourcepacks),
+                    getString(R.string.search_filter_type_shaders)};
+            mTypeSpinner.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item, typeLabels));
+            String currentType = mSearchFilters.effectiveProjectType();
+            for(int i = 0; i < typeValues.length; i++) {
+                if(typeValues[i].equals(currentType)) {
+                    mTypeSpinner.setSelection(i);
+                    break;
+                }
+            }
+
             if(!mModeMod) {
                 // Modpacks have no single mod loader to filter by.
                 mLoaderSpinner.setVisibility(View.GONE);
                 if(mLoaderLabel != null) mLoaderLabel.setVisibility(View.GONE);
+                mTypeSpinner.setVisibility(View.GONE);
+                if(mTypeLabel != null) mTypeLabel.setVisibility(View.GONE);
             }
 
             // Apply visually all the current settings
@@ -248,6 +270,10 @@ public class SearchModFragment extends Fragment implements ModItemAdapter.Search
                 mSearchFilters.mcVersion = mSelectedVersion.getText().toString();
                 mSearchFilters.source = sourceValues[mSourceSpinner.getSelectedItemPosition()];
                 mSearchFilters.modloader = loaderValues[mLoaderSpinner.getSelectedItemPosition()];
+                if(mModeMod) {
+                    mSearchFilters.projectType = typeValues[mTypeSpinner.getSelectedItemPosition()];
+                    mSearchFilters.isModpack = false;
+                }
                 searchMods(mSearchEditText.getText().toString());
                 dialogInterface.dismiss();
             });

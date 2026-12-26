@@ -320,10 +320,14 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                     MinecraftProfile profile = LauncherProfiles.mainProfileJson.profiles.get(LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, ""));
                     if(profile == null) profile = LauncherProfiles.getCurrentProfile();
                     File gameDir = Tools.getGameDirPath(profile);
-                    File modsDir = new File(gameDir, "mods");
-                    if(!modsDir.exists() && !modsDir.mkdirs()) throw new IOException("Failed to create mods directory");
+                    String projectType = (mSearchFilters != null) ? mSearchFilters.effectiveProjectType() : SearchFilters.TYPE_MOD;
+                    String targetDirName = "mods";
+                    if (SearchFilters.TYPE_RESOURCEPACK.equals(projectType)) targetDirName = "resourcepacks";
+                    else if (SearchFilters.TYPE_SHADER.equals(projectType)) targetDirName = "shaderpacks";
+                    File modsDir = new File(gameDir, targetDirName);
+                    if(!modsDir.exists() && !modsDir.mkdirs()) throw new IOException("Failed to create " + targetDirName + " directory");
                     String url = modDetail.versionUrls[selectedVersion];
-                    File out = new File(modsDir, sanitizeModFileName(modDetail.versionNames[selectedVersion]));
+                    File out = new File(modsDir, resolveModFileName(url, modDetail.versionNames[selectedVersion]));
                     DownloadUtils.downloadFileMonitored(url, out, new byte[8192],
                             // mod_download_progress uses %.2f (MB): curr/max are ints (bytes),
                             // so they must be converted to doubles first or String.format
@@ -348,9 +352,43 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             });
         }
 
-        private String sanitizeModFileName(String rawName) {
-            String fileName = rawName.replaceAll("[^a-zA-Z0-9._-]", "_");
-            if(!fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".jar")) fileName += ".jar";
+        private String resolveModFileName(String url, String rawName) {
+            // Prefer the real filename from the download URL. versionNames are
+            // human display names (e.g. Modrinth's "Simple Voice Chat 2.6.28 - 1.8.8
+            // ... 26.4.1") which can exceed filesystem name limits (ENAMETOOLONG).
+            String fromUrl = null;
+            if(url != null) {
+                try {
+                    String path = new java.net.URL(url).getPath();
+                    if(path != null) {
+                        int slash = path.lastIndexOf('/');
+                        String last = slash >= 0 ? path.substring(slash + 1) : path;
+                        if(!last.isEmpty()) fromUrl = java.net.URLDecoder.decode(last, "UTF-8");
+                    }
+                } catch (Exception ignored) {}
+            }
+            String projectType = (mSearchFilters != null) ? mSearchFilters.effectiveProjectType() : SearchFilters.TYPE_MOD;
+            boolean expectJar = SearchFilters.TYPE_MOD.equals(projectType) || SearchFilters.TYPE_MODPACK.equals(projectType);
+            return sanitizeModFileName(fromUrl != null ? fromUrl : rawName, expectJar);
+        }
+
+        private String sanitizeModFileName(String rawName, boolean expectJar) {
+            String name = rawName == null ? "mod" : rawName;
+            String fileName = name.replaceAll("[^a-zA-Z0-9._-]", "_");
+            String lower = fileName.toLowerCase(java.util.Locale.ROOT);
+            boolean hasKnownExt = lower.endsWith(".jar") || lower.endsWith(".zip") || lower.endsWith(".mrpack");
+            if(expectJar && !lower.endsWith(".jar")) fileName += ".jar";
+            else if(!expectJar && !hasKnownExt) fileName += ".zip";
+            // Keep the name within common filesystem limits (255 bytes is the usual
+            // per-component max; stay well under it). Preserve the extension.
+            final int MAX = 120;
+            if(fileName.length() > MAX) {
+                int dot = fileName.lastIndexOf('.');
+                String ext = (dot > 0) ? fileName.substring(dot) : "";
+                String base = fileName.substring(0, fileName.length() - ext.length());
+                int keep = Math.max(1, MAX - ext.length());
+                fileName = base.substring(0, Math.min(base.length(), keep)) + ext;
+            }
             return fileName;
         }
 
@@ -450,9 +488,10 @@ public class ModItemAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
             for(PlannedDependency dep : plannedDeps) {
                 if(dep == null || dep.detail == null) continue;
                 if(dep.versionIndex < 0 || dep.detail.versionUrls == null || dep.versionIndex >= dep.detail.versionUrls.length) continue;
-                File depOut = new File(modsDir, sanitizeModFileName(dep.detail.versionNames[dep.versionIndex]));
+                String depUrl = dep.detail.versionUrls[dep.versionIndex];
+                File depOut = new File(modsDir, resolveModFileName(depUrl, dep.detail.versionNames[dep.versionIndex]));
                 if(!depOut.exists()) {
-                    DownloadUtils.downloadFileMonitored(dep.detail.versionUrls[dep.versionIndex], depOut, new byte[8192],
+                    DownloadUtils.downloadFileMonitored(depUrl, depOut, new byte[8192],
                             (curr, max) -> ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, (int) Math.max((max > 0 ? curr*100/max : 0),0), R.string.mod_download_progress, curr / 1048576.0, max / 1048576.0));
                     downloaded++;
                 }

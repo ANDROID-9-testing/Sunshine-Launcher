@@ -6,7 +6,14 @@ import org.jetbrains.annotations.Nullable;
  * Search filters, passed to APIs
  */
 public class SearchFilters {
+    public static final String TYPE_MOD = "mod";
+    public static final String TYPE_MODPACK = "modpack";
+    public static final String TYPE_RESOURCEPACK = "resourcepack";
+    public static final String TYPE_SHADER = "shader";
+
     public boolean isModpack;
+    /** mod | modpack | resourcepack | shader. Takes precedence over isModpack. */
+    public String projectType = TYPE_MOD;
     public String name;
     @Nullable public String mcVersion;
     @Nullable public String modloader; // fabric, forge, quilt, neoforge (null = any)
@@ -21,10 +28,16 @@ public class SearchFilters {
     public SearchFilters copy() {
         SearchFilters copy = new SearchFilters();
         copy.isModpack = isModpack;
+        copy.projectType = projectType;
         copy.name = name;
         copy.mcVersion = mcVersion;
         copy.modloader = modloader;
         copy.source = source;
         return copy;
+    }
+
+    public String effectiveProjectType() {
+        if (projectType != null && !projectType.isEmpty()) return projectType;
+        return isModpack ? TYPE_MODPACK : TYPE_MOD;
     }
 }

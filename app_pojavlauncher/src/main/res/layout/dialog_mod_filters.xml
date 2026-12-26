@@ -83,6 +83,24 @@
         android:paddingHorizontal="@dimen/padding_medium"
         app:layout_constraintTop_toBottomOf="@id/search_mod_loader_label" />
 
+    <!-- Content type filter (mods tab: mods/resource packs/shaders) -->
+    <TextView
+        android:id="@+id/search_mod_type_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/padding_large"
+        android:text="@string/search_filter_type"
+        app:layout_constraintTop_toBottomOf="@id/search_mod_loader_spinner"
+        app:layout_constraintStart_toStartOf="@+id/search_mod_selected_mc_version_textview" />
+
+    <Spinner
+        android:id="@+id/search_mod_type_spinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/background_line"
+        android:paddingHorizontal="@dimen/padding_medium"
+        app:layout_constraintTop_toBottomOf="@id/search_mod_type_label" />
+
     <!-- Apply -->
     <com.kdt.mcgui.MineButton
         android:id="@+id/search_mod_apply_filters"
@@ -90,7 +108,7 @@
         android:layout_height="wrap_content"
         android:text="@string/generic_apply"
         android:layout_marginVertical="@dimen/padding_large"
-        app:layout_constraintTop_toBottomOf="@id/search_mod_loader_spinner"
+        app:layout_constraintTop_toBottomOf="@id/search_mod_type_spinner"
         />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

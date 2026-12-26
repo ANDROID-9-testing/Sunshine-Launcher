@@ -355,6 +355,10 @@
     <string name="search_filter_curseforge">CurseForge</string>
     <string name="search_filter_modloader">Mod loader</string>
     <string name="search_filter_any_loader">Any mod loader</string>
+    <string name="search_filter_type">Content type</string>
+    <string name="search_filter_type_mods">Mods</string>
+    <string name="search_filter_type_resourcepacks">Resource packs</string>
+    <string name="search_filter_type_shaders">Shaders</string>
     <string name="modloader_fabric">Fabric</string>
     <string name="modloader_forge">Forge</string>
     <string name="modloader_quilt">Quilt</string>
